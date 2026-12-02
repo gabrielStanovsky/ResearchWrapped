@@ -2859,7 +2859,8 @@ function buildCardFrontHtml(card, story) {
     if (isCardShowingCurtain(card, story)) {
       const revealKey = getTrajectoryRevealKey(card, story);
       const studiesPhrase = `${displayCitingCount} ${displayCitingCount === 1 ? 'study connects' : 'studies connect'}`;
-      const papersPhrase = `${displayCitedCount} of your ${displayCitedCount === 1 ? 'paper' : 'papers'}`;
+      const papersPhrase =
+        displayCitedCount === 1 ? 'one of your papers' : `${displayCitedCount} of your papers`;
       return `
         <div class="page-superfan page-dialogue is-infographic-stage is-curtain-mode">
           <div class="trajectory-curtain" id="trajectory-reveal-curtain" data-reveal-key="${escapeHtml(revealKey)}" role="button" tabindex="0" aria-label="Reveal who was in dialogue with your work">
@@ -4128,7 +4129,7 @@ function buildDialogueAlluvialSvg(model, superfanName, targetYr, fallbackCounts 
     : `THEIR ${targetYr} STUDIES`;
   const rightColHeader = isOutgoing ? 'THEIR PAPERS' : 'YOUR PAPERS';
   const W = 520;
-  const H = 372;
+  const H = 400;
   const gradId = `dlgFlowGrad_${++svgChartGradSeq}`;
 
   // Clean minimal two-anchor fallback if a sparse/legacy card has no individual link records
@@ -4145,14 +4146,110 @@ function buildDialogueAlluvialSvg(model, superfanName, targetYr, fallbackCounts 
         </defs>
         <text x="128" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" letter-spacing="0.9" fill="#4f4b44">${escapeHtml(leftColHeader)}</text>
         <text x="392" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" letter-spacing="0.9" fill="#c9361c">${escapeHtml(rightColHeader)}</text>
-        <path d="M 142 130 C 230 130, 290 130, 378 130 L 378 242 C 290 242, 230 242, 142 242 Z" fill="url(#${gradId})" opacity="0.24" />
-        <rect x="112" y="118" width="30" height="136" rx="4" fill="${leftFill}" />
-        <text x="127" y="196" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="32" fill="#f7f3e8">${nL}</text>
-        <rect x="378" y="118" width="30" height="136" rx="4" fill="#c9361c" />
-        <text x="393" y="196" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="32" fill="#fffdf8">${nR}</text>
-        <text x="260" y="191" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" letter-spacing="1.2" fill="#4f4b44">CITED →</text>
+        <path d="M 142 138 C 230 138, 290 138, 378 138 L 378 262 C 290 262, 230 262, 142 262 Z" fill="url(#${gradId})" opacity="0.24" />
+        <rect x="112" y="126" width="30" height="148" rx="4" fill="${leftFill}" />
+        <text x="127" y="210" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="32" fill="#f7f3e8">${nL}</text>
+        <rect x="378" y="126" width="30" height="148" rx="4" fill="#c9361c" />
+        <text x="393" y="210" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="32" fill="#fffdf8">${nR}</text>
+        <text x="260" y="204" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" letter-spacing="1.2" fill="#4f4b44">CITED →</text>
       </svg>
     `;
+  }
+
+  // Group long-tail nodes into a single "+N more" cluster when a column is dense
+  // so every visible node stays legible, clickable, and strictly inside the SVG frame.
+  const MAX_UNGROUPED = 18;
+  const KEEP_TOP = 14;
+  const OTHER_LEFT_ID = '__other_left__';
+  const OTHER_RIGHT_ID = '__other_right__';
+
+  const leftTailIds = new Set();
+  let displayLeft = flowLeft.map((n) => ({
+    ...n,
+    deg: Math.max(1, n.citedPapers.length),
+    isOther: false,
+    otherCount: 0,
+  }));
+  if (flowLeft.length > MAX_UNGROUPED) {
+    const head = displayLeft.slice(0, KEEP_TOP);
+    const tail = displayLeft.slice(KEEP_TOP);
+    const tailRightIds = new Set();
+    let tailLinks = 0;
+    for (const t of tail) {
+      leftTailIds.add(t.id);
+      tailLinks += t.deg;
+      for (const cp of t.citedPapers) tailRightIds.add(cp.id);
+    }
+    displayLeft = [
+      ...head,
+      {
+        id: OTHER_LEFT_ID,
+        title: `+${tail.length} more ${isOutgoing ? 'papers' : 'studies'}`,
+        url: '#',
+        citedPapers: [],
+        deg: Math.max(1, tailLinks),
+        isOther: true,
+        otherCount: tail.length,
+        distinctOppositeCount: tailRightIds.size,
+      },
+    ];
+  }
+
+  const rightTailIds = new Set();
+  let displayRight = flowRight.map((n) => ({
+    ...n,
+    deg: Math.max(1, n.citingStudies.length),
+    isOther: false,
+    otherCount: 0,
+  }));
+  if (flowRight.length > MAX_UNGROUPED) {
+    const head = displayRight.slice(0, KEEP_TOP);
+    const tail = displayRight.slice(KEEP_TOP);
+    const tailLeftIds = new Set();
+    let tailLinks = 0;
+    for (const t of tail) {
+      rightTailIds.add(t.id);
+      tailLinks += t.deg;
+      for (const st of t.citingStudies) tailLeftIds.add(st.id);
+    }
+    displayRight = [
+      ...head,
+      {
+        id: OTHER_RIGHT_ID,
+        title: `+${tail.length} more papers`,
+        url: '#',
+        citingStudies: [],
+        deg: Math.max(1, tailLinks),
+        isOther: true,
+        otherCount: tail.length,
+        distinctOppositeCount: tailLeftIds.size,
+      },
+    ];
+  }
+
+  // Merge edges that share a grouped endpoint into weighted ribbons
+  const mergedEdgeMap = new Map();
+  const displayEdges = [];
+  for (const e of edges) {
+    const dLeft = leftTailIds.has(e.citingId) ? OTHER_LEFT_ID : e.citingId;
+    const dRight = rightTailIds.has(e.citedId) ? OTHER_RIGHT_ID : e.citedId;
+    const key = `${dLeft}::${dRight}`;
+    let item = mergedEdgeMap.get(key);
+    if (!item) {
+      item = {
+        id: `de_${displayEdges.length}`,
+        citingId: dLeft,
+        citedId: dRight,
+        citingTitle: dLeft === OTHER_LEFT_ID ? `${leftTailIds.size} other ${isOutgoing ? 'papers' : 'studies'}` : e.citingTitle,
+        citedTitle: dRight === OTHER_RIGHT_ID ? `${rightTailIds.size} other papers` : e.citedTitle,
+        leftIsOther: dLeft === OTHER_LEFT_ID,
+        rightIsOther: dRight === OTHER_RIGHT_ID,
+        weight: 0,
+      };
+      mergedEdgeMap.set(key, item);
+      displayEdges.push(item);
+    }
+    item.weight += 1;
   }
 
   const barW = 14;
@@ -4162,33 +4259,68 @@ function buildDialogueAlluvialSvg(model, superfanName, targetYr, fallbackCounts 
   const xRIn = xRightBar;
   const cx = (xLOut + xRIn) / 2;
 
-  const topY = 34;
-  const bottomY = 358;
+  const topY = 32;
+  const bottomY = 386;
   const availH = bottomY - topY;
-  const totalWeight = edges.length;
 
-  const layoutColumn = (nodes, degFn) => {
+  // Water-filling column layout guarantees sum(heights) + totalGap <= availH for any node count
+  const layoutColumn = (nodes) => {
     const n = nodes.length;
-    const gap = n <= 1 ? 0 : Math.min(11, Math.max(3, Math.floor(78 / n)));
+    const nonOtherWeight = nodes.reduce((acc, node) => acc + (node.isOther ? 0 : node.deg), 0);
+    const visualWeights = nodes.map((node) =>
+      node.isOther ? Math.min(node.deg, Math.max(2, nonOtherWeight * 0.42)) : node.deg
+    );
+    const totalVisW = visualWeights.reduce((a, b) => a + b, 0) || 1;
+
+    const rawGap = n <= 1 ? 0 : Math.min(10, Math.max(2.5, Math.floor(72 / n)));
+    const gap = n <= 1 ? 0 : Math.min(rawGap, (0.35 * availH) / (n - 1));
     const totalGap = gap * Math.max(0, n - 1);
-    const desiredSpine = Math.min(availH, Math.max(180, totalWeight * 42 + totalGap));
-    const usableH = Math.max(36, desiredSpine - totalGap);
-    const startY = topY + (availH - desiredSpine) / 2;
+    const desiredSpine = Math.min(
+      availH,
+      Math.max(176, totalVisW * 34 + totalGap, n * 16 + totalGap)
+    );
+    const usableH = Math.max(24, desiredSpine - totalGap);
+    const minH = Math.min(4.5, (usableH / Math.max(1, n)) * 0.65);
+
+    const heights = new Array(n).fill(0);
+    const locked = new Array(n).fill(false);
+    let remH = usableH;
+    let remW = totalVisW;
+    let changed = true;
+    while (changed && remW > 0) {
+      changed = false;
+      for (let i = 0; i < n; i++) {
+        if (locked[i]) continue;
+        const proposed = (visualWeights[i] / remW) * remH;
+        if (proposed < minH) {
+          heights[i] = minH;
+          locked[i] = true;
+          remH -= minH;
+          remW -= visualWeights[i];
+          changed = true;
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      if (!locked[i]) {
+        heights[i] = remW > 0 ? (visualWeights[i] / remW) * remH : minH;
+      }
+    }
+
+    const actualSpine = heights.reduce((a, b) => a + b, 0) + totalGap;
+    const startY = topY + Math.max(0, (availH - actualSpine) / 2);
 
     let curY = startY;
     const map = new Map();
     const list = nodes.map((node, idx) => {
-      const deg = Math.max(1, degFn(node));
-      const h = Math.max(4, (deg / totalWeight) * usableH);
+      const h = Math.max(1, heights[idx]);
       const item = {
         ...node,
         idx,
-        deg,
         y0: curY,
         y1: curY + h,
         h,
         yMid: curY + h / 2,
-        slotCursor: curY,
       };
       curY += h + gap;
       map.set(node.id, item);
@@ -4197,13 +4329,13 @@ function buildDialogueAlluvialSvg(model, superfanName, targetYr, fallbackCounts 
     return { list, map };
   };
 
-  const leftCol = layoutColumn(flowLeft, (s) => s.citedPapers.length);
-  const rightCol = layoutColumn(flowRight, (c) => c.citingStudies.length);
+  const leftCol = layoutColumn(displayLeft);
+  const rightCol = layoutColumn(displayRight);
 
   // Order slots on each node by opposite-side vertical index to minimize ribbon crossings
   const outByLeft = new Map();
   const inByRight = new Map();
-  for (const e of edges) {
+  for (const e of displayEdges) {
     if (!outByLeft.has(e.citingId)) outByLeft.set(e.citingId, []);
     outByLeft.get(e.citingId).push(e);
     if (!inByRight.has(e.citedId)) inByRight.set(e.citedId, []);
@@ -4216,29 +4348,30 @@ function buildDialogueAlluvialSvg(model, superfanName, targetYr, fallbackCounts 
     arr.sort((a, b) => (leftCol.map.get(a.citingId)?.idx ?? 0) - (leftCol.map.get(b.citingId)?.idx ?? 0));
   }
 
-  const slotLeft = new Map();
-  for (const [lid, arr] of outByLeft.entries()) {
-    const node = leftCol.map.get(lid);
-    if (!node) continue;
-    const unit = node.h / arr.length;
-    arr.forEach((e, i) => {
-      const pad = unit >= 5 ? 0.55 : 0.15;
-      slotLeft.set(e.id, { y0: node.y0 + i * unit + pad, y1: node.y0 + (i + 1) * unit - pad });
-    });
-  }
-  const slotRight = new Map();
-  for (const [rid, arr] of inByRight.entries()) {
-    const node = rightCol.map.get(rid);
-    if (!node) continue;
-    const unit = node.h / arr.length;
-    arr.forEach((e, i) => {
-      const pad = unit >= 5 ? 0.55 : 0.15;
-      slotRight.set(e.id, { y0: node.y0 + i * unit + pad, y1: node.y0 + (i + 1) * unit - pad });
-    });
-  }
+  const buildSlotMap = (groupsByNode, colMap) => {
+    const slotMap = new Map();
+    for (const [nid, arr] of groupsByNode.entries()) {
+      const node = colMap.get(nid);
+      if (!node) continue;
+      const sumW = arr.reduce((acc, e) => acc + Math.max(1, e.weight || 1), 0) || 1;
+      let cursor = node.y0;
+      for (const e of arr) {
+        const span = (Math.max(1, e.weight || 1) / sumW) * node.h;
+        const pad = span >= 5 ? 0.55 : span >= 2 ? 0.2 : 0;
+        const y0 = cursor + pad;
+        const y1 = Math.max(y0 + 0.6, cursor + span - pad);
+        slotMap.set(e.id, { y0, y1: Math.min(node.y1, y1) });
+        cursor += span;
+      }
+    }
+    return slotMap;
+  };
+
+  const slotLeft = buildSlotMap(outByLeft, leftCol.map);
+  const slotRight = buildSlotMap(inByRight, rightCol.map);
 
   // Ribbons
-  const ribbonsSvg = edges
+  const ribbonsSvg = displayEdges
     .map((e) => {
       const sl = slotLeft.get(e.id);
       const sr = slotRight.get(e.id);
@@ -4250,32 +4383,74 @@ function buildDialogueAlluvialSvg(model, superfanName, targetYr, fallbackCounts 
         `C ${cx.toFixed(1)} ${sr.y1.toFixed(1)}, ${cx.toFixed(1)} ${sl.y1.toFixed(1)}, ${xLOut.toFixed(1)} ${sl.y1.toFixed(1)}`,
         'Z',
       ].join(' ');
-      const msg = isOutgoing
-        ? `Your “${truncateText(e.citingTitle, 42)}” → cited “${truncateText(e.citedTitle, 42)}”`
-        : `“${truncateText(e.citingTitle, 44)}” → cited your “${truncateText(e.citedTitle, 44)}”`;
-      return `<path class="dlg-ribbon" d="${d}" fill="url(#${gradId})" data-dlg-edge="${escapeHtml(e.id)}" data-dlg-left="${escapeHtml(e.citingId)}" data-dlg-right="${escapeHtml(e.citedId)}" data-dlg-msg="${escapeHtml(msg)}" />`;
+      let msg = '';
+      if (e.leftIsOther && e.rightIsOther) {
+        msg = `${e.weight} ${e.weight === 1 ? 'citation link' : 'citation links'} across other ${isOutgoing ? 'papers' : 'studies'} & papers (see Details)`;
+      } else if (e.leftIsOther) {
+        const unit = isOutgoing ? (e.weight === 1 ? 'other paper' : 'other papers') : e.weight === 1 ? 'other study' : 'other studies';
+        msg = isOutgoing
+          ? `${e.weight} ${unit} → cited “${truncateText(e.citedTitle, 42)}” (see Details)`
+          : `${e.weight} ${unit} → cited your “${truncateText(e.citedTitle, 42)}” (see Details)`;
+      } else if (e.rightIsOther) {
+        msg = isOutgoing
+          ? `Your “${truncateText(e.citingTitle, 42)}” → cited ${e.weight} other ${e.weight === 1 ? 'paper' : 'papers'} (see Details)`
+          : `“${truncateText(e.citingTitle, 42)}” → cited ${e.weight} of your other ${e.weight === 1 ? 'paper' : 'papers'} (see Details)`;
+      } else {
+        msg = isOutgoing
+          ? `Your “${truncateText(e.citingTitle, 42)}” → cited “${truncateText(e.citedTitle, 42)}”`
+          : `“${truncateText(e.citingTitle, 44)}” → cited your “${truncateText(e.citedTitle, 44)}”`;
+      }
+      return `<path class="dlg-ribbon${e.leftIsOther || e.rightIsOther ? ' is-bundled' : ''}" d="${d}" fill="url(#${gradId})" data-dlg-edge="${escapeHtml(e.id)}" data-dlg-left="${escapeHtml(e.citingId)}" data-dlg-right="${escapeHtml(e.citedId)}" data-dlg-msg="${escapeHtml(msg)}" />`;
     })
     .join('');
 
+  // Helper for non-overlapping, viewport-bounded hit targets
+  const computeHitBounds = (list, idx) => {
+    const n = list[idx];
+    const prevMid = idx === 0 ? Math.max(topY - 4, n.y0 - 6) : (list[idx - 1].y1 + n.y0) / 2;
+    const nextMid = idx === list.length - 1 ? Math.min(bottomY + 4, n.y1 + 6) : (n.y1 + list[idx + 1].y0) / 2;
+    const hitY = Math.max(prevMid, Math.min(n.y0, n.yMid - 8));
+    const hitBottom = Math.min(nextMid, Math.max(n.y1, n.yMid + 8));
+    return { hitY, hitH: Math.max(1, hitBottom - hitY) };
+  };
+
   // Left anchor bars + collision-free concise study title hints
   let lastLeftLblY = -999;
+  const totalRightCount = flowRight.length;
+  const leftOtherNode = leftCol.list.find((n) => n.isOther) || null;
   const leftBarsSvg = leftCol.list
-    .map((n) => {
-      const showLbl = n.yMid - lastLeftLblY >= 15;
+    .map((n, idx) => {
+      const collidesWithOther = Boolean(!n.isOther && leftOtherNode && leftOtherNode.yMid - n.yMid < 13);
+      const showLbl = n.isOther || (!collidesWithOther && n.yMid - lastLeftLblY >= 13.5);
       if (showLbl) lastLeftLblY = n.yMid;
-      const msg = isOutgoing
-        ? `Your paper: “${n.title}” — cited ${n.deg} of their ${n.deg === 1 ? 'paper' : 'papers'}`
-        : `Their study: “${n.title}” — cited ${n.deg} of your ${n.deg === 1 ? 'paper' : 'papers'}`;
-      const hitY = Math.min(n.y0, n.yMid - 8);
-      const hitH = Math.max(n.h, 16);
-      const hint = extractSankeyPaperHint(n.title, 25);
+
+      let msg = '';
+      if (n.isOther) {
+        const oppCnt = Math.max(1, Number(n.distinctOppositeCount || 1));
+        msg = isOutgoing
+          ? `${n.otherCount} more papers — ${n.deg} ${n.deg === 1 ? 'link' : 'links'} across ${oppCnt} of their ${oppCnt === 1 && totalRightCount === 1 ? 'paper' : 'papers'} (see Details)`
+          : `${n.otherCount} more studies — ${n.deg} ${n.deg === 1 ? 'link' : 'links'} across ${oppCnt} of your ${oppCnt === 1 && totalRightCount === 1 ? 'paper' : 'papers'} (see Details)`;
+      } else {
+        const citedPhrase =
+          totalRightCount === 1
+            ? isOutgoing
+              ? 'their paper'
+              : 'your paper'
+            : `${n.deg} of ${isOutgoing ? 'their' : 'your'} papers`;
+        msg = isOutgoing
+          ? `Your paper: “${n.title}” — cited ${citedPhrase}`
+          : `Their study: “${n.title}” — cited ${citedPhrase}`;
+      }
+
+      const { hitY, hitH } = computeHitBounds(leftCol.list, idx);
+      const hint = n.isOther ? n.title : extractSankeyPaperHint(n.title, 25);
       return `
-        <g class="dlg-node is-left" tabindex="0" role="button" aria-label="${escapeHtml(msg)}" data-dlg-side="left" data-dlg-id="${escapeHtml(n.id)}" data-dlg-msg="${escapeHtml(msg)}">
+        <g class="dlg-node is-left${n.isOther ? ' is-other' : ''}" tabindex="0" role="button" aria-label="${escapeHtml(msg)}" data-dlg-side="left" data-dlg-id="${escapeHtml(n.id)}" data-dlg-msg="${escapeHtml(msg)}">
           <rect x="2" y="${hitY.toFixed(1)}" width="${(xLOut + 2).toFixed(1)}" height="${hitH.toFixed(1)}" fill="transparent" />
-          <rect class="dlg-node-bar" x="${xLeftBar}" y="${n.y0.toFixed(1)}" width="${barW}" height="${n.h.toFixed(1)}" rx="${n.h >= 6 ? '2.5' : '1'}" fill="${leftFill}" />
+          <rect class="dlg-node-bar" x="${xLeftBar}" y="${n.y0.toFixed(1)}" width="${barW}" height="${n.h.toFixed(1)}" rx="${n.h >= 6 ? '2.5' : '1'}" fill="${leftFill}" ${n.isOther ? `stroke="${leftFill}"` : ''} />
           ${
             showLbl
-              ? `<text class="dlg-node-lbl" x="${xLeftBar - 8}" y="${(n.yMid + 3.2).toFixed(1)}" text-anchor="end" font-family="Plus Jakarta Sans, sans-serif" font-size="9.4" font-weight="600" fill="${leftFill}">${escapeHtml(hint)}</text>`
+              ? `<text class="dlg-node-lbl" x="${xLeftBar - 8}" y="${(n.yMid + 3.2).toFixed(1)}" text-anchor="end" font-family="Plus Jakarta Sans, sans-serif" font-size="${n.isOther ? '8.9' : '9.4'}" font-weight="${n.isOther ? '700' : '600'}" fill="${n.isOther ? '#6c665c' : leftFill}">${escapeHtml(hint)}</text>`
               : ''
           }
         </g>
@@ -4285,23 +4460,41 @@ function buildDialogueAlluvialSvg(model, superfanName, targetYr, fallbackCounts 
 
   // Right anchor bars + collision-free concise paper title hints
   let lastRightLblY = -999;
+  const totalLeftCount = flowLeft.length;
+  const rightOtherNode = rightCol.list.find((n) => n.isOther) || null;
   const rightBarsSvg = rightCol.list
-    .map((n) => {
-      const showLbl = n.yMid - lastRightLblY >= 15;
+    .map((n, idx) => {
+      const collidesWithOther = Boolean(!n.isOther && rightOtherNode && rightOtherNode.yMid - n.yMid < 13);
+      const showLbl = n.isOther || (!collidesWithOther && n.yMid - lastRightLblY >= 13.5);
       if (showLbl) lastRightLblY = n.yMid;
-      const msg = isOutgoing
-        ? `Their paper: “${n.title}” — cited in ${n.deg} of your ${targetYr} ${n.deg === 1 ? 'paper' : 'papers'}`
-        : `Your paper: “${n.title}” — cited in ${n.deg} of their ${targetYr} ${n.deg === 1 ? 'study' : 'studies'}`;
-      const hitY = Math.min(n.y0, n.yMid - 8);
-      const hitH = Math.max(n.h, 16);
-      const hint = extractSankeyPaperHint(n.title, 21);
+
+      let msg = '';
+      if (n.isOther) {
+        const oppCnt = Math.max(1, Number(n.distinctOppositeCount || 1));
+        msg = isOutgoing
+          ? `${n.otherCount} more of their papers — ${n.deg} ${n.deg === 1 ? 'link' : 'links'} from ${oppCnt} of your ${targetYr} ${oppCnt === 1 && totalLeftCount === 1 ? 'paper' : 'papers'} (see Details)`
+          : `${n.otherCount} more of your papers — ${n.deg} ${n.deg === 1 ? 'link' : 'links'} from ${oppCnt} of their ${targetYr} ${oppCnt === 1 && totalLeftCount === 1 ? 'study' : 'studies'} (see Details)`;
+      } else {
+        const citedInPhrase =
+          totalLeftCount === 1
+            ? isOutgoing
+              ? `your ${targetYr} paper`
+              : `their ${targetYr} study`
+            : `${n.deg} of ${isOutgoing ? 'your' : 'their'} ${targetYr} ${isOutgoing ? 'papers' : 'studies'}`;
+        msg = isOutgoing
+          ? `Their paper: “${n.title}” — cited in ${citedInPhrase}`
+          : `Your paper: “${n.title}” — cited in ${citedInPhrase}`;
+      }
+
+      const { hitY, hitH } = computeHitBounds(rightCol.list, idx);
+      const hint = n.isOther ? n.title : extractSankeyPaperHint(n.title, 21);
       return `
-        <g class="dlg-node is-right" tabindex="0" role="button" aria-label="${escapeHtml(msg)}" data-dlg-side="right" data-dlg-id="${escapeHtml(n.id)}" data-dlg-msg="${escapeHtml(msg)}">
+        <g class="dlg-node is-right${n.isOther ? ' is-other' : ''}" tabindex="0" role="button" aria-label="${escapeHtml(msg)}" data-dlg-side="right" data-dlg-id="${escapeHtml(n.id)}" data-dlg-msg="${escapeHtml(msg)}">
           <rect x="${(xRightBar - 4).toFixed(1)}" y="${hitY.toFixed(1)}" width="${(W - xRightBar + 2).toFixed(1)}" height="${hitH.toFixed(1)}" fill="transparent" />
-          <rect class="dlg-node-bar" x="${xRightBar}" y="${n.y0.toFixed(1)}" width="${barW}" height="${n.h.toFixed(1)}" rx="${n.h >= 6 ? '2.5' : '1'}" fill="#c9361c" />
+          <rect class="dlg-node-bar" x="${xRightBar}" y="${n.y0.toFixed(1)}" width="${barW}" height="${n.h.toFixed(1)}" rx="${n.h >= 6 ? '2.5' : '1'}" fill="#c9361c" ${n.isOther ? 'stroke="#c9361c"' : ''} />
           ${
             showLbl
-              ? `<text class="dlg-node-lbl" x="${xRightBar + barW + 8}" y="${(n.yMid + 3.2).toFixed(1)}" text-anchor="start" font-family="Plus Jakarta Sans, sans-serif" font-size="9.4" font-weight="700" fill="#9e2a14">${escapeHtml(hint)} <tspan font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="600" fill="#6b5c50">(${n.deg})</tspan></text>`
+              ? `<text class="dlg-node-lbl" x="${xRightBar + barW + 8}" y="${(n.yMid + 3.2).toFixed(1)}" text-anchor="start" font-family="Plus Jakarta Sans, sans-serif" font-size="${n.isOther ? '8.9' : '9.4'}" font-weight="700" fill="${n.isOther ? '#8d4a3a' : '#9e2a14'}">${escapeHtml(hint)} <tspan font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="600" fill="#6b5c50">(${n.deg})</tspan></text>`
               : ''
           }
         </g>

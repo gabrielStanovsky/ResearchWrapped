@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
+import vm from 'node:vm';
 import { buildDemoDataset } from '../src/fixtures/demoProfiles.ts';
 import { buildDeterministicCandidates } from '../src/pipeline/candidates.ts';
 import {
@@ -2710,5 +2713,181 @@ describe('Trajectory Pop-Quiz Integrity & Curtain Guards', () => {
       ),
       false
     );
+  });
+});
+
+describe('In Dialogue Alluvial SVG Layout Containment & Long-Tail Bundling', () => {
+  function loadDialogueHelpers() {
+    const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/public/app.js'), 'utf8');
+    const startIdx = appSource.indexOf('function buildDialogueGraphModel(');
+    const endIdx = appSource.indexOf('function buildLollipopChartSvg(');
+    assert.ok(startIdx > 0 && endIdx > startIdx, 'Could not locate dialogue alluvial helpers in app.js');
+    const snippet = appSource.slice(startIdx, endIdx);
+
+    const ctx = vm.createContext({
+      svgChartGradSeq: 0,
+      escapeHtml: (s: unknown) =>
+        String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;'),
+      truncateText: (s: unknown, max: number) => {
+        const str = String(s ?? '');
+        return str.length <= max ? str : `${str.slice(0, max - 1)}…`;
+      },
+    });
+    vm.runInContext(snippet, ctx);
+    return ctx as unknown as {
+      buildDialogueGraphModel: (
+        links: Array<{ citingId: string; citingTitle: string; citedId: string; citedTitle: string }>,
+        backPapers: unknown[],
+        canonicalUrl: string
+      ) => {
+        allStudies: unknown[];
+        allCited: unknown[];
+        flowLeft: unknown[];
+        flowRight: unknown[];
+        edges: unknown[];
+      };
+      buildDialogueAlluvialSvg: (
+        model: unknown,
+        superfanName: string,
+        targetYr: number,
+        fallbackCounts?: Record<string, unknown>
+      ) => string;
+    };
+  }
+
+  function assertSvgStrictlyContained(svg: string) {
+    const vbMatch = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+    assert.ok(vbMatch, 'SVG must include numeric viewBox');
+    const H = Number(vbMatch[2]);
+
+    // Every <rect> must fit strictly inside [0, H]
+    for (const m of svg.matchAll(/<rect[^>]*\by="(-?\d+(?:\.\d+)?)"[^>]*\bheight="(-?\d+(?:\.\d+)?)"/g)) {
+      const y = Number(m[1]);
+      const h = Number(m[2]);
+      assert.ok(y >= 0 && y + h <= H, `Rect overflows SVG height ${H}: y=${y}, height=${h}`);
+    }
+
+    // Every <text> must fit strictly inside [0, H]
+    for (const m of svg.matchAll(/<text[^>]*\by="(-?\d+(?:\.\d+)?)"/g)) {
+      const y = Number(m[1]);
+      assert.ok(y >= 0 && y <= H, `Text overflows SVG height ${H}: y=${y}`);
+    }
+
+    // Every ribbon cubic path coordinate pair must fit strictly inside [0, H]
+    for (const m of svg.matchAll(/<path[^>]*class="dlg-ribbon[^"]*"[^>]*d="([^"]+)"/g)) {
+      const nums = m[1].match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+      for (let i = 1; i < nums.length; i += 2) {
+        const y = nums[i];
+        assert.ok(y >= 0 && y <= H, `Ribbon path Y overflows SVG height ${H}: y=${y}`);
+      }
+    }
+  }
+
+  it('keeps a dense 102-study × 16-paper (119 links) dialogue graph strictly within the SVG frame', () => {
+    const { buildDialogueGraphModel, buildDialogueAlluvialSvg } = loadDialogueHelpers();
+    const rightCounts = [31, 16, 16, 15, 11, 11, 5, 2, 1, 1, 1, 1, 1, 1, 1, 1]; // sums to 114 + 5 extra = 119
+    const links: Array<{ citingId: string; citingTitle: string; citedId: string; citedTitle: string }> = [];
+
+    // 102 citing studies, first 17 cite 2 papers, remaining 85 cite 1 paper -> 119 links across 16 cited papers
+    let rightPool: number[] = [];
+    rightCounts.forEach((cnt, rIdx) => {
+      for (let k = 0; k < cnt; k++) rightPool.push(rIdx);
+    });
+    // Add 5 more links onto top papers so total links = 119
+    rightPool.push(0, 1, 2, 3, 4);
+
+    let cursor = 0;
+    for (let s = 0; s < 102; s++) {
+      const deg = s < 17 ? 2 : 1;
+      const usedRights = new Set<number>();
+      for (let d = 0; d < deg; d++) {
+        let rIdx = rightPool[cursor % rightPool.length];
+        while (usedRights.has(rIdx)) {
+          cursor++;
+          rIdx = rightPool[cursor % rightPool.length];
+        }
+        usedRights.add(rIdx);
+        cursor++;
+        links.push({
+          citingId: `study_${s}`,
+          citingTitle: `Dense Study ${s + 1}: Evaluating Large Multimodal Reasoning Systems`,
+          citedId: `paper_${rIdx}`,
+          citedTitle: `Target Paper ${rIdx + 1}: Scalable Retrieval Architecture`,
+        });
+      }
+    }
+
+    const model = buildDialogueGraphModel(links, [], 'https://example.org');
+    assert.equal(model.flowLeft.length, 102);
+    assert.equal(model.flowRight.length, 16);
+    assert.equal(model.edges.length, 119);
+
+    const svg = buildDialogueAlluvialSvg(model, 'Yi-Chen E. Yang', 2026, { citing: 102, cited: 16 });
+    assertSvgStrictlyContained(svg);
+    assert.ok(svg.includes('THEIR 2026 STUDIES (102)'), 'Must preserve true total study count in header');
+    assert.ok(svg.includes('→ 119 LINKS →'), 'Must preserve true total link count in header');
+    assert.ok(svg.includes('YOUR PAPERS (16)'), 'Must preserve true total paper count in header');
+    assert.ok(svg.includes('+88 more studies'), 'Must group tail studies beyond top 14 into +88 more studies');
+    assert.ok(!svg.includes('more papers'), 'Must keep 16 right-hand papers ungrouped (<= 18)');
+    assert.ok(!/cited 1 of your paper\b/.test(svg), 'Must not emit ungrammatical "1 of your paper"');
+    assert.ok(!/cited in 1 of their 2026 study\b/.test(svg), 'Must not emit ungrammatical "1 of their 2026 study"');
+  });
+
+  it('groups both columns when both sides exceed 18 nodes and leaves small graphs ungrouped', () => {
+    const { buildDialogueGraphModel, buildDialogueAlluvialSvg } = loadDialogueHelpers();
+
+    // Both dense: 40 studies × 25 papers
+    const denseLinks = [];
+    for (let s = 0; s < 40; s++) {
+      denseLinks.push({
+        citingId: `s_${s}`,
+        citingTitle: `Study ${s}`,
+        citedId: `p_${s % 25}`,
+        citedTitle: `Paper ${s % 25}`,
+      });
+      if (s < 10) {
+        denseLinks.push({
+          citingId: `s_${s}`,
+          citingTitle: `Study ${s}`,
+          citedId: `p_${(s + 1) % 25}`,
+          citedTitle: `Paper ${(s + 1) % 25}`,
+        });
+      }
+    }
+    const denseModel = buildDialogueGraphModel(denseLinks, [], 'https://example.org');
+    const denseSvg = buildDialogueAlluvialSvg(denseModel, 'Dense Reader', 2026, { mode: 'outgoing' });
+    assertSvgStrictlyContained(denseSvg);
+    assert.ok(denseSvg.includes('+26 more papers'), 'Must group dense left column in outgoing mode');
+    assert.ok(denseSvg.includes('+11 more papers'), 'Must group dense right column');
+
+    // Small ungrouped: 6 studies × 3 papers
+    const smallLinks = [];
+    for (let s = 0; s < 6; s++) {
+      smallLinks.push({
+        citingId: `sm_${s}`,
+        citingTitle: `Small Study ${s}`,
+        citedId: `sp_${s % 3}`,
+        citedTitle: `Small Paper ${s % 3}`,
+      });
+    }
+    const smallModel = buildDialogueGraphModel(smallLinks, [], 'https://example.org');
+    const smallSvg = buildDialogueAlluvialSvg(smallModel, 'Small Reader', 2026);
+    assertSvgStrictlyContained(smallSvg);
+    assert.ok(!smallSvg.includes('is-other'), 'Must not bundle small graphs');
+
+    // Single 1×1 link grammar check
+    const singleModel = buildDialogueGraphModel(
+      [{ citingId: 's1', citingTitle: 'Only Study', citedId: 'p1', citedTitle: 'Only Paper' }],
+      [],
+      'https://example.org'
+    );
+    const singleSvg = buildDialogueAlluvialSvg(singleModel, 'Solo Reader', 2026);
+    assertSvgStrictlyContained(singleSvg);
+    assert.ok(singleSvg.includes('cited your paper'), 'Single right paper should read "cited your paper"');
+    assert.ok(singleSvg.includes('cited in their 2026 study'), 'Single left study should read "cited in their 2026 study"');
   });
 });
