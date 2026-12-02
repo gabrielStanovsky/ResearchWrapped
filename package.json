@@ -1,0 +1,23 @@
+{
+  "name": "research-wrapped",
+  "version": "1.0.0",
+  "description": "Turn any Semantic Scholar profile into an evidence-backed scientific magazine year in review",
+  "homepage": "https://research-wrapped-2026.fly.dev/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gabrielStanovsky/ResearchWrapped.git"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --no-warnings src/server.ts",
+    "dev": "node --no-warnings --watch src/server.ts",
+    "test": "node --no-warnings --test test/unit.test.ts test/integration.test.ts",
+    "test:unit": "node --no-warnings --test test/unit.test.ts",
+    "test:integration": "node --no-warnings --test test/integration.test.ts",
+    "test:browser": "node --no-warnings --test test/browser.test.ts"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

@@ -1,0 +1,1726 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Research Wrapped — Owner Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="/citation-asterisk.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f6f2e8;
+        --paper: #fdfbf6;
+        --ink: #141413;
+        --muted: #5f5b52;
+        --border: rgba(20, 20, 19, 0.14);
+        --vermilion: #d9381e;
+        --emerald: #0b5d46;
+        --amber: #b45309;
+        --red: #b91c1c;
+        --blue: #1d4ed8;
+        --radius: 12px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .serif {
+        font-family: 'Instrument Serif', Georgia, serif;
+      }
+
+      .mono {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+      }
+
+      /* Sign-In Screen */
+      .auth-wrap {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .auth-card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 36px 32px;
+        box-shadow: 0 18px 40px rgba(20, 20, 19, 0.08);
+      }
+
+      .kicker {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--vermilion);
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+
+      .auth-title {
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-size: 2.3rem;
+        font-weight: 400;
+        margin: 0 0 8px;
+        line-height: 1.05;
+      }
+
+      .auth-sub {
+        color: var(--muted);
+        font-size: 0.92rem;
+        margin: 0 0 24px;
+      }
+
+      .field-label {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+
+      .text-input {
+        width: 100%;
+        padding: 12px 14px;
+        font-size: 0.96rem;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--ink);
+        font-family: inherit;
+        outline: none;
+      }
+
+      .text-input:focus {
+        border-color: var(--vermilion);
+        box-shadow: 0 0 0 3px rgba(217, 56, 30, 0.12);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 10px 16px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--paper);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 0.86rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      }
+
+      .btn:hover {
+        background: #f0eadc;
+      }
+
+      .btn-primary {
+        background: var(--vermilion);
+        border-color: var(--vermilion);
+        color: #fff;
+      }
+
+      .btn-primary:hover {
+        background: #bd2d16;
+        border-color: #bd2d16;
+      }
+
+      .btn-full {
+        width: 100%;
+        padding: 12px 18px;
+        margin-top: 14px;
+        font-size: 0.95rem;
+      }
+
+      .error-banner {
+        margin-top: 14px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: var(--red);
+        font-size: 0.86rem;
+      }
+
+      .info-banner {
+        padding: 14px 16px;
+        border-radius: 10px;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+        font-size: 0.88rem;
+      }
+
+      /* Dashboard Layout */
+      .dash-shell {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 24px 20px 60px;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 22px;
+      }
+
+      .brand-title {
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-size: 2.1rem;
+        font-weight: 400;
+        margin: 0;
+        line-height: 1.05;
+      }
+
+      .topbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .segmented {
+        display: inline-flex;
+        background: #ece6d8;
+        padding: 4px;
+        border-radius: 10px;
+        gap: 2px;
+      }
+
+      .seg-btn {
+        border: none;
+        background: transparent;
+        padding: 7px 14px;
+        border-radius: 7px;
+        font-family: inherit;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .seg-btn.is-active {
+        background: var(--paper);
+        color: var(--ink);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      }
+
+      .toggle-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.85rem;
+        color: var(--muted);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+        gap: 14px;
+        margin-bottom: 20px;
+      }
+
+      .kpi-card {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+      }
+
+      .kpi-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .kpi-value {
+        font-family: 'Instrument Serif', Georgia, serif;
+        font-size: 2.3rem;
+        line-height: 1.08;
+        margin: 6px 0 4px;
+      }
+
+      .kpi-sub {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .panels-grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+
+      .panel {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px 20px;
+        grid-column: span 6;
+      }
+
+      .panel.span-12 {
+        grid-column: span 12;
+      }
+
+      .panel.span-8 {
+        grid-column: span 8;
+      }
+
+      .panel.span-4 {
+        grid-column: span 4;
+      }
+
+      @media (max-width: 900px) {
+        .panel,
+        .panel.span-8,
+        .panel.span-4 {
+          grid-column: span 12;
+        }
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .panel-title {
+        font-size: 0.98rem;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .panel-note {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      /* Bar Lists */
+      .bar-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .bar-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .bar-row-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.86rem;
+        gap: 8px;
+      }
+
+      .bar-row-name {
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .bar-row-count {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+
+      .bar-track {
+        height: 7px;
+        border-radius: 99px;
+        background: #ece6d8;
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 99px;
+        background: var(--vermilion);
+      }
+
+      .bar-fill.is-emerald {
+        background: var(--emerald);
+      }
+
+      .bar-fill.is-ink {
+        background: var(--ink);
+      }
+
+      /* Mini Engagement Grid */
+      .mini-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+        gap: 10px;
+      }
+
+      .mini-stat {
+        padding: 12px;
+        border-radius: 10px;
+        background: #f5f0e4;
+      }
+
+      .mini-stat-num {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+
+      .mini-stat-lbl {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      /* SVG Chart */
+      .chart-box {
+        width: 100%;
+        overflow-x: auto;
+      }
+
+      .chart-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+
+      .legend-dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 5px;
+      }
+
+      /* Health pills */
+      .health-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .health-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 12px;
+        border-radius: 99px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        background: #f3ede0;
+        border: 1px solid var(--border);
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--emerald);
+      }
+
+      .dot.is-warn {
+        background: var(--amber);
+      }
+
+      /* Activity Feed Table */
+      .feed-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .filter-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .chip {
+        border: 1px solid var(--border);
+        background: transparent;
+        padding: 6px 12px;
+        border-radius: 99px;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .chip.is-active {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #fff;
+      }
+
+      .search-box {
+        width: 260px;
+        max-width: 100%;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #fff;
+        font-family: inherit;
+        font-size: 0.85rem;
+      }
+
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+
+      th {
+        text-align: left;
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        padding: 10px 10px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+
+      td {
+        padding: 11px 10px;
+        border-bottom: 1px solid rgba(20, 20, 19, 0.07);
+        vertical-align: top;
+      }
+
+      tr:hover td {
+        background: rgba(20, 20, 19, 0.02);
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .badge-ok {
+        background: #dcfce7;
+        color: #166534;
+      }
+
+      .badge-info {
+        background: #e0e7ff;
+        color: #1e40af;
+      }
+
+      .badge-warn {
+        background: #fef3c7;
+        color: #92400e;
+      }
+
+      .badge-err {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+
+      .badge-neutral {
+        background: #ece6d8;
+        color: #44403c;
+      }
+
+      .open-link {
+        color: var(--vermilion);
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .open-link:hover {
+        text-decoration: underline;
+      }
+
+      .muted-cell {
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .outcome-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        max-width: 460px;
+      }
+
+      .outcome-headline {
+        font-size: 0.83rem;
+        line-height: 1.35;
+      }
+
+      .outcome-headline.is-warn {
+        color: var(--amber);
+        font-weight: 600;
+      }
+
+      .outcome-headline.is-err {
+        color: var(--red);
+        font-weight: 600;
+      }
+
+      .outcome-code-tag {
+        display: inline-block;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 5px;
+        margin-right: 5px;
+        vertical-align: 1px;
+      }
+
+      .outcome-code-tag.is-warn {
+        background: #fef3c7;
+        color: #92400e;
+      }
+
+      .outcome-code-tag.is-err {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+
+      .outcome-meta {
+        color: var(--muted);
+        font-size: 0.78rem;
+        line-height: 1.35;
+      }
+
+      .outcome-details {
+        margin-top: 3px;
+      }
+
+      .outcome-details > summary {
+        cursor: pointer;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--muted);
+        user-select: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .outcome-details > summary:hover {
+        color: var(--ink);
+      }
+
+      .outcome-detail-card {
+        margin-top: 6px;
+        padding: 9px 11px;
+        border-radius: 8px;
+        background: #f5f0e4;
+        border: 1px solid var(--border);
+        font-size: 0.76rem;
+        line-height: 1.45;
+      }
+
+      .detail-kv {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 10px;
+      }
+
+      .detail-k {
+        color: var(--muted);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .detail-v {
+        color: var(--ink);
+        word-break: break-word;
+      }
+
+      .detail-warnings {
+        margin: 6px 0 0;
+        padding-left: 16px;
+        color: var(--amber);
+      }
+
+      .detail-warnings li {
+        margin-bottom: 2px;
+      }
+
+      .empty-state {
+        padding: 28px 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .pagination-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 14px;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- SIGN-IN VIEW -->
+    <section id="auth-screen" class="auth-wrap" hidden>
+      <div class="auth-card">
+        <div class="kicker">RESEARCH WRAPPED · OWNER DASHBOARD</div>
+        <h1 class="auth-title">Sign in</h1>
+        <p class="auth-sub">Enter your admin password to view live usage, requests, and debug tools.</p>
+
+        <div id="not-configured-box" class="info-banner" hidden>
+          The owner dashboard is currently turned off. Set <strong>ADMIN_PASSWORD</strong> in your hosting
+          settings and restart the server to turn it on.
+        </div>
+
+        <form id="login-form">
+          <label for="admin-password-input" class="field-label">Admin Password</label>
+          <input
+            id="admin-password-input"
+            type="password"
+            class="text-input"
+            placeholder="Enter password…"
+            autocomplete="current-password"
+            required
+          />
+          <button type="submit" id="login-submit-btn" class="btn btn-primary btn-full">
+            Open Dashboard →
+          </button>
+          <div id="login-error" class="error-banner" hidden></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- DASHBOARD VIEW -->
+    <main id="dashboard-screen" class="dash-shell" hidden>
+      <header class="topbar">
+        <div>
+          <div class="kicker">RESEARCH WRAPPED · PRIVATE OWNER VIEW</div>
+          <h1 class="brand-title">Usage &amp; Requests Dashboard</h1>
+        </div>
+        <div class="topbar-actions">
+          <a href="/" class="btn">Live Site ↗</a>
+          <a href="/debug" class="btn">Debug Newsstand ↗</a>
+          <button type="button" id="download-csv-btn" class="btn">↓ Download CSV</button>
+          <button type="button" id="refresh-btn" class="btn">↻ Refresh</button>
+          <button type="button" id="logout-btn" class="btn">Sign Out</button>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <div class="segmented" role="tablist" aria-label="Time range">
+          <button type="button" class="seg-btn" data-range="24h">Today (24h)</button>
+          <button type="button" class="seg-btn is-active" data-range="7d">Last 7 Days</button>
+          <button type="button" class="seg-btn" data-range="30d">Last 30 Days</button>
+          <button type="button" class="seg-btn" data-range="all">All Time</button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <label class="toggle-label">
+            <input type="checkbox" id="include-demos-toggle" />
+            <span>Include sample demos</span>
+          </label>
+          <span id="last-updated-label" class="panel-note"></span>
+        </div>
+      </div>
+
+      <!-- KPI STRIP -->
+      <section class="kpi-grid" id="kpi-grid"></section>
+
+      <!-- CHARTS & BREAKDOWNS -->
+      <section class="panels-grid">
+        <div class="panel span-8">
+          <div class="panel-head">
+            <h2 class="panel-title">Daily Activity</h2>
+            <span class="panel-note">Visits, printed issues, and opened links</span>
+          </div>
+          <div id="daily-chart-box" class="chart-box"></div>
+          <div class="chart-legend">
+            <span><i class="legend-dot" style="background: #d9381e"></i>Issues Printed</span>
+            <span><i class="legend-dot" style="background: #0b5d46"></i>Shared Links Opened</span>
+            <span><i class="legend-dot" style="background: #141413; opacity: 0.28"></i>Landing Visits</span>
+          </div>
+        </div>
+
+        <div class="panel span-4">
+          <div class="panel-head">
+            <h2 class="panel-title">Where Visitors Came From</h2>
+            <span class="panel-note">Referral source</span>
+          </div>
+          <div id="sources-list" class="bar-list"></div>
+        </div>
+
+        <div class="panel span-6">
+          <div class="panel-head">
+            <h2 class="panel-title">Inside the Magazine</h2>
+            <span class="panel-note">Reader actions &amp; puzzles</span>
+          </div>
+          <div id="engagement-grid" class="mini-stat-grid"></div>
+        </div>
+
+        <div class="panel span-6">
+          <div class="panel-head">
+            <h2 class="panel-title">How People Looked Up Profiles</h2>
+            <span class="panel-note">Search vs. pasted links</span>
+          </div>
+          <div id="input-kinds-list" class="bar-list"></div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border)">
+            <div class="panel-head" style="margin-bottom: 10px">
+              <h3 class="panel-title" style="font-size: 0.9rem">Speed &amp; Reliability</h3>
+            </div>
+            <div id="reliability-pills" class="health-grid"></div>
+          </div>
+        </div>
+
+        <div class="panel span-6">
+          <div class="panel-head">
+            <h2 class="panel-title">Most Looked-Up Researchers</h2>
+            <span class="panel-note">Click to inspect their issue</span>
+          </div>
+          <div id="top-researchers-list" class="bar-list"></div>
+        </div>
+
+        <div class="panel span-6">
+          <div class="panel-head">
+            <h2 class="panel-title">Common Problems</h2>
+            <span class="panel-note">Grouped errors users hit</span>
+          </div>
+          <div id="top-errors-list" class="bar-list"></div>
+        </div>
+
+        <div class="panel span-12">
+          <div class="panel-head">
+            <h2 class="panel-title">Site Status &amp; Storage</h2>
+            <span class="panel-note">Live server snapshot</span>
+          </div>
+          <div id="system-health-pills" class="health-grid"></div>
+        </div>
+
+        <!-- SEARCHABLE ACTIVITY LOG -->
+        <div class="panel span-12">
+          <div class="panel-head">
+            <h2 class="panel-title">Recent User Requests</h2>
+            <span id="feed-count-label" class="panel-note"></span>
+          </div>
+
+          <div class="feed-controls">
+            <div class="filter-chips" role="tablist" aria-label="Filter requests">
+              <button type="button" class="chip is-active" data-cat="all">All Activity</button>
+              <button type="button" class="chip" data-cat="issues">Printed Issues</button>
+              <button type="button" class="chip" data-cat="searches">Name Searches</button>
+              <button type="button" class="chip" data-cat="opens">Opened Links</button>
+              <button type="button" class="chip" data-cat="engagement">In-Magazine</button>
+              <button type="button" class="chip" data-cat="errors">Problems</button>
+            </div>
+            <input
+              type="search"
+              id="feed-search-input"
+              class="search-box"
+              placeholder="Search researcher, link, or error…"
+            />
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Action</th>
+                  <th>Researcher / Query</th>
+                  <th>Source</th>
+                  <th>Outcome</th>
+                  <th>Inspect</th>
+                </tr>
+              </thead>
+              <tbody id="events-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <span id="pagination-info"></span>
+            <div style="display: flex; gap: 8px">
+              <button type="button" id="prev-page-btn" class="btn">← Newer</button>
+              <button type="button" id="next-page-btn" class="btn">Older →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const state = {
+        range: '7d',
+        includeDemos: false,
+        category: 'all',
+        search: '',
+        offset: 0,
+        limit: 50,
+        totalEvents: 0,
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatDuration(ms) {
+        if (ms === null || ms === undefined) return '—';
+        if (ms < 1000) return `${ms} ms`;
+        const sec = ms / 1000;
+        if (sec < 60) return `${sec.toFixed(1)}s`;
+        const m = Math.floor(sec / 60);
+        const rem = Math.round(sec % 60);
+        return `${m}m ${rem}s`;
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return '0 KB';
+        if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      function formatTime(iso) {
+        if (!iso) return '—';
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+        } catch {
+          return iso;
+        }
+      }
+
+      function actionBadge(ev) {
+        if (
+          ev.eventType === 'issue_complete' &&
+          (ev.errorCode === 'RATE_LIMITED' || ev.meta?.rateLimitTruncated === true)
+        ) {
+          return `<span class="badge badge-warn">Printed (Partial)</span>`;
+        }
+        const labels = {
+          page_visit: ['Visited Site', 'badge-neutral'],
+          author_search: ['Searched Name', 'badge-info'],
+          issue_create: ['Started Print', 'badge-info'],
+          issue_complete: ['Printed Issue', 'badge-ok'],
+          issue_failed: ['Print Failed', 'badge-err'],
+          issue_cancelled: ['Cancelled', 'badge-warn'],
+          issue_retry: ['Retried Print', 'badge-warn'],
+          issue_open: ['Opened Link', 'badge-ok'],
+          share_click: ['Clicked Share', 'badge-ok'],
+          save_png: ['Saved PNG', 'badge-ok'],
+          details_flip: ['Viewed Data Back', 'badge-neutral'],
+          wordle_finish: ['Finished Wordle', 'badge-info'],
+          crossword_finish: ['Solved Mini', 'badge-ok'],
+          quiz_answer: ['Answered Quiz', 'badge-neutral'],
+          page_flip: ['Flipped Page', 'badge-neutral'],
+        };
+        const [text, cls] = labels[ev.eventType] || [ev.eventType, 'badge-neutral'];
+        return `<span class="badge ${cls}">${esc(text)}</span>`;
+      }
+
+      function formatCitationSourceLabel(src) {
+        const map = {
+          openalex: 'OpenAlex (full portfolio)',
+          semantic_scholar_fallback: 'Semantic Scholar fallback',
+          openalex_empty_then_s2: 'OpenAlex (0 cites) → S2 fallback',
+          demo_fixture: 'Sample demo fixture',
+          none: 'No eligible cited papers',
+        };
+        return map[src] || src || 'Not recorded (legacy event)';
+      }
+
+      function formatOpenAlexSummary(oa) {
+        if (!oa || typeof oa !== 'object') return null;
+        if (oa.outcome === 'ok') {
+          const cacheNote = oa.fromCache ? ', cached' : '';
+          const partialNote = oa.httpStatus ? ` (partial HTTP ${oa.httpStatus})` : '';
+          return `OK — ${oa.matchedWorks ?? 0} works matched, ${oa.citingRecordsFound ?? 0} citing works${cacheNote}${partialNote}`;
+        }
+        if (oa.detail) return oa.detail;
+        if (oa.httpStatus) return `HTTP ${oa.httpStatus}`;
+        return oa.outcome || (oa.used ? 'Used' : 'Unavailable');
+      }
+
+      function renderDetailRows(rows, warnings) {
+        const kvHtml = rows
+          .filter((r) => r && r[1] !== null && r[1] !== undefined && r[1] !== '')
+          .map(([k, v]) => `<div class="detail-k">${esc(k)}</div><div class="detail-v">${esc(v)}</div>`)
+          .join('');
+        const warnHtml =
+          Array.isArray(warnings) && warnings.length > 0
+            ? `<ul class="detail-warnings">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`
+            : '';
+        if (!kvHtml && !warnHtml) return '';
+        return `
+          <details class="outcome-details">
+            <summary>Report details</summary>
+            <div class="outcome-detail-card">
+              <div class="detail-kv">${kvHtml}</div>
+              ${warnHtml}
+            </div>
+          </details>
+        `;
+      }
+
+      function renderOutcome(ev) {
+        const m = ev.meta && typeof ev.meta === 'object' ? ev.meta : null;
+
+        if (ev.eventType === 'issue_complete') {
+          const isPartialRateLimit =
+            ev.errorCode === 'RATE_LIMITED' || m?.rateLimitTruncated === true;
+          const isPaginationTruncated =
+            !isPartialRateLimit && m?.paginationTruncated === true;
+          const cacheLabel = ev.cacheHit ? 'from saved data' : 'fresh lookup';
+          const aiLabel = ev.llmStatus === 'validated' ? 'AI copy' : 'standard copy';
+          const lines = [];
+
+          if (isPartialRateLimit) {
+            const headlineText =
+              ev.errorMessage ||
+              'Semantic Scholar rate limit (HTTP 429) — printed with partial citations';
+            lines.push(
+              `<div class="outcome-headline is-warn"><span class="outcome-code-tag is-warn">PARTIAL · 429</span>${esc(headlineText)}</div>`
+            );
+          } else if (isPaginationTruncated) {
+            lines.push(
+              `<div class="outcome-headline is-warn"><span class="outcome-code-tag is-warn">PARTIAL</span>Citation lookup hit pagination cap</div>`
+            );
+          } else if (ev.errorMessage || ev.errorCode) {
+            lines.push(
+              `<div class="outcome-headline is-err"><span class="outcome-code-tag is-err">${esc(ev.errorCode || 'ERROR')}</span>${esc(ev.errorMessage || ev.errorCode)}</div>`
+            );
+          }
+
+          const summaryBits = [`<strong>${formatDuration(ev.durationMs)}</strong>`, cacheLabel, aiLabel];
+          if (m) {
+            if (typeof m.cardsSelected === 'number') summaryBits.push(`${m.cardsSelected} cards`);
+            if (typeof m.citingWorksFound === 'number') summaryBits.push(`${m.citingWorksFound.toLocaleString()} citing`);
+            if (m.citationSource === 'openalex') summaryBits.push('via OpenAlex');
+            else if (m.citationSource === 'semantic_scholar_fallback' || m.citationSource === 'openalex_empty_then_s2') {
+              summaryBits.push('via S2 fallback');
+            }
+          }
+          lines.push(`<div class="outcome-meta">${summaryBits.join(' · ')}</div>`);
+
+          if (m || isPartialRateLimit) {
+            const detailRows = [];
+            const isYtdPartial =
+              !isPartialRateLimit &&
+              !isPaginationTruncated &&
+              (m?.isCurrentYear === true || m?.completeness === 'partial');
+            detailRows.push([
+              'Outcome',
+              isPartialRateLimit
+                ? 'Printed with partial citations (Semantic Scholar HTTP 429 mid-run)'
+                : isPaginationTruncated
+                  ? 'Printed with partial citations (pagination cap reached)'
+                  : isYtdPartial
+                    ? 'Printed (complete year-to-date)'
+                    : 'Printed (complete)',
+            ]);
+            if (m?.year) {
+              detailRows.push(['Target year', m.isCurrentYear ? `${m.year} (year to date)` : String(m.year)]);
+            }
+            if (m?.citationSource) {
+              detailRows.push(['Citation source', formatCitationSourceLabel(m.citationSource)]);
+            }
+            const oaSummary = formatOpenAlexSummary(m?.openAlex);
+            if (oaSummary) detailRows.push(['OpenAlex', oaSummary]);
+
+            const s2PoolLabel =
+              m?.s2Pool === 'dedicated'
+                ? 'dedicated S2 key'
+                : m?.s2Pool === 'public'
+                  ? 'public pool (no S2 key)'
+                  : typeof m?.s2ApiKeyConfigured === 'boolean'
+                    ? m.s2ApiKeyConfigured
+                      ? 'dedicated S2 key'
+                      : 'public pool (no S2 key)'
+                    : null;
+
+            if (m && (typeof m.s2PapersFetched === 'number' || typeof m.eligiblePapersForCites === 'number')) {
+              const s2Line = [];
+              if (typeof m.eligiblePapersForCites === 'number' && m.eligiblePapersForCites > 0) {
+                s2Line.push(`${m.s2PapersFetched ?? 0}/${m.eligiblePapersForCites} papers fetched`);
+              }
+              if (typeof m.s2RateLimitHits === 'number' && m.s2RateLimitHits > 0) {
+                s2Line.push(`${m.s2RateLimitHits} HTTP 429 hit${m.s2RateLimitHits === 1 ? '' : 's'}`);
+              }
+              if (typeof m.s2CitationErrors === 'number' && m.s2CitationErrors > (m.s2RateLimitHits || 0)) {
+                s2Line.push(`${m.s2CitationErrors} total S2 errors`);
+              }
+              if (s2PoolLabel && (m.eligiblePapersForCites > 0 || isPartialRateLimit)) {
+                s2Line.push(s2PoolLabel);
+              }
+              if (s2Line.length > 0) detailRows.push(['Semantic Scholar', s2Line.join(' · ')]);
+            }
+
+            if (m) {
+              const covBits = [];
+              if (typeof m.papersInspected === 'number') {
+                covBits.push(
+                  typeof m.totalPapers === 'number'
+                    ? `${m.papersInspected}/${m.totalPapers} papers inspected`
+                    : `${m.papersInspected} papers inspected`
+                );
+              }
+              if (typeof m.citingWorksFound === 'number') {
+                covBits.push(`${m.citingWorksFound.toLocaleString()} distinct citing works`);
+              }
+              if (typeof m.cardsSelected === 'number') {
+                covBits.push(`${m.cardsSelected} cards`);
+              }
+              if (m.completeness) {
+                const compLabel = isYtdPartial ? 'year to date' : m.completeness;
+                covBits.push(`coverage: ${compLabel}`);
+              }
+              if (covBits.length > 0) detailRows.push(['Coverage', covBits.join(' · ')]);
+            }
+
+            if (m?.s2FirstErrorMessage) {
+              detailRows.push(['First S2 error', m.s2FirstErrorMessage]);
+            }
+
+            const warnings =
+              Array.isArray(m?.warnings) && m.warnings.length > 0
+                ? m.warnings
+                : isPartialRateLimit
+                  ? [
+                      'Semantic Scholar returned HTTP 429 while tracing per-paper citations. The issue was built from the citations retrieved before throttling.',
+                    ]
+                  : [];
+
+            lines.push(renderDetailRows(detailRows, warnings));
+          }
+
+          return `<div class="outcome-stack">${lines.join('')}</div>`;
+        }
+
+        if (ev.eventType === 'issue_failed') {
+          const code = ev.errorCode || 'PIPELINE_ERROR';
+          const msg = ev.errorMessage || code;
+          const lines = [
+            `<div class="outcome-headline is-err"><span class="outcome-code-tag is-err">${esc(code)}</span>${esc(msg)}</div>`,
+          ];
+          const metaBits = [];
+          if (m?.stage) metaBits.push(`stage: ${m.stage}`);
+          if (ev.durationMs !== null) metaBits.push(formatDuration(ev.durationMs));
+          if (metaBits.length > 0) {
+            lines.push(`<div class="outcome-meta">${esc(metaBits.join(' · '))}</div>`);
+          }
+          if (m) {
+            const s2FailPool =
+              m.s2Pool === 'dedicated'
+                ? 'Dedicated API key'
+                : m.s2Pool === 'public'
+                  ? 'Shared public pool (no SEMANTIC_SCHOLAR_API_KEY)'
+                  : typeof m.s2ApiKeyConfigured === 'boolean'
+                    ? m.s2ApiKeyConfigured
+                      ? 'Dedicated API key'
+                      : 'Shared public pool (no SEMANTIC_SCHOLAR_API_KEY)'
+                    : null;
+            const detailRows = [
+              ['Error code', code],
+              ['Failed stage', m.stage || 'unknown'],
+              ['Target year', m.year ? String(m.year) : null],
+              [
+                'Progress',
+                typeof m.papersFound === 'number'
+                  ? `${m.papersFound} papers found · ${m.papersInspected ?? 0} inspected · ${m.citingWorksFound ?? 0} citing works`
+                  : null,
+              ],
+              ['Semantic Scholar', s2FailPool],
+            ];
+            lines.push(renderDetailRows(detailRows, []));
+          }
+          return `<div class="outcome-stack">${lines.join('')}</div>`;
+        }
+
+        if (ev.errorMessage || ev.errorCode) {
+          const code = ev.errorCode || 'ERROR';
+          const msg = ev.errorMessage || code;
+          const sub = ev.durationMs !== null ? `<div class="outcome-meta">${formatDuration(ev.durationMs)}</div>` : '';
+          return `<div class="outcome-stack"><div class="outcome-headline is-err"><span class="outcome-code-tag is-err">${esc(code)}</span>${esc(msg)}</div>${sub}</div>`;
+        }
+
+        const parts = [];
+        if (ev.eventType === 'author_search') {
+          const cnt = m?.resultCount;
+          parts.push(cnt === 0 ? 'No matches found' : `${cnt ?? ''} matches · ${formatDuration(ev.durationMs)}`);
+        } else if (ev.eventType === 'wordle_finish') {
+          const g = m?.guesses;
+          parts.push(ev.status === 'won' ? `Won in ${g || '?'} guesses` : 'Did not solve');
+        } else if (ev.eventType === 'crossword_finish') {
+          const sec = m?.elapsedSec;
+          parts.push(sec ? `Solved in ${Math.floor(sec / 60)}m ${sec % 60}s` : 'Solved');
+        } else if (ev.eventType === 'save_png' || ev.eventType === 'details_flip') {
+          parts.push(m?.pageKind ? `Page: ${m.pageKind}` : 'Done');
+        } else if (ev.eventType === 'share_click') {
+          parts.push(ev.status === 'native' ? 'Mobile share sheet' : 'Copied share link');
+        } else if (ev.eventType === 'quiz_answer') {
+          parts.push(ev.status === 'correct' ? 'Guessed right' : 'Guessed wrong');
+        } else if (ev.eventType === 'issue_create') {
+          const kindNames = {
+            name_search: 'via Name Search',
+            google_scholar: 'via Google Scholar link',
+            semantic_scholar: 'via Semantic Scholar link',
+            demo: 'Sample demo',
+          };
+          parts.push(kindNames[ev.inputKind] || 'Started');
+        } else if (ev.durationMs !== null) {
+          parts.push(formatDuration(ev.durationMs));
+        } else {
+          parts.push(ev.status || 'ok');
+        }
+        return parts.join('');
+      }
+
+      function renderSummary(data) {
+        const k = data.kpis;
+        const e = data.engagement;
+        const h = data.systemHealth;
+
+        $('last-updated-label').textContent = `Updated ${formatTime(data.generatedAt)}`;
+
+        // 1. KPI Strip
+        const successText = k.successRatePct === null ? '—' : `${k.successRatePct}%`;
+        const shareAndSave = e.shareClicks + e.pngSaves;
+        const partialNote =
+          k.issuesPartialRateLimited > 0
+            ? ` · <span style="color:var(--amber);font-weight:600">${k.issuesPartialRateLimited} partial (429)</span>`
+            : '';
+        $('kpi-grid').innerHTML = `
+          <div class="kpi-card">
+            <div class="kpi-label">Issues Printed</div>
+            <div class="kpi-value">${k.issuesCompleted.toLocaleString()}</div>
+            <div class="kpi-sub">${k.uniqueResearchers.toLocaleString()} unique researchers · ${k.issuesStarted} started${partialNote}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Estimated Visitors</div>
+            <div class="kpi-value">${k.uniqueVisitors.toLocaleString()}</div>
+            <div class="kpi-sub">${k.pageVisits.toLocaleString()} landing visits · ${k.searches.toLocaleString()} searches</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Success Rate</div>
+            <div class="kpi-value">${successText}</div>
+            <div class="kpi-sub">${k.issuesFailed} failed · ${k.issuesCancelled} cancelled</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Typical Wait Time</div>
+            <div class="kpi-value">${formatDuration(k.medianWaitMs)}</div>
+            <div class="kpi-sub">Fresh builds: ${formatDuration(k.medianFreshWaitMs)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Shared Links Opened</div>
+            <div class="kpi-value">${k.sharedOpens.toLocaleString()}</div>
+            <div class="kpi-sub">Direct opens of /issue/ links</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Shares &amp; PNG Saves</div>
+            <div class="kpi-value">${shareAndSave.toLocaleString()}</div>
+            <div class="kpi-sub">${e.shareClicks} shares · ${e.pngSaves} PNG downloads</div>
+          </div>
+        `;
+
+        // 2. Daily Activity SVG Chart
+        renderDailyChart(data.dailySeries || []);
+
+        // 3. Traffic Sources
+        renderBarList(
+          $('sources-list'),
+          data.trafficSources || [],
+          (x) => x.source,
+          (x) => x.count,
+          'is-ink',
+          'No visitor traffic recorded yet for this period.'
+        );
+
+        // 4. Inside the Magazine (Option B)
+        const totalWordle = e.wordleWins + e.wordleLosses;
+        const totalQuiz = e.quizRight + e.quizWrong;
+        const miniMedStr = e.medianCrosswordSec ? `${Math.floor(e.medianCrosswordSec / 60)}m ${e.medianCrosswordSec % 60}s` : '—';
+        $('engagement-grid').innerHTML = `
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.shareClicks}</div>
+            <div class="mini-stat-lbl">Share Journal clicks</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.pngSaves}</div>
+            <div class="mini-stat-lbl">Save PNG downloads</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.detailsFlips}</div>
+            <div class="mini-stat-lbl">Flipped to Figures &amp; Data</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.wordleWins}/${totalWordle}</div>
+            <div class="mini-stat-lbl">Lexicon Wordle wins</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.crosswordSolves}</div>
+            <div class="mini-stat-lbl">Sunday Mini solved (med ${miniMedStr})</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.quizRight}/${totalQuiz}</div>
+            <div class="mini-stat-lbl">Pop Quiz answered right</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.avgMaxPageReached ?? '—'}</div>
+            <div class="mini-stat-lbl">Avg. furthest page read</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-num">${e.backCoverReachedCount}</div>
+            <div class="mini-stat-lbl">Reached back cover</div>
+          </div>
+        `;
+
+        // 5. Input Kinds
+        renderBarList(
+          $('input-kinds-list'),
+          data.inputKinds || [],
+          (x) => x.label,
+          (x) => x.count,
+          'is-emerald',
+          'No issue print requests yet.'
+        );
+
+        // 6. Reliability pills
+        const rl = k.rateLimitBreakdown || {};
+        const rlParts = [];
+        if (rl.partialIssues > 0) rlParts.push(`${rl.partialIssues} partial print${rl.partialIssues === 1 ? '' : 's'}`);
+        if (rl.failedIssues > 0) rlParts.push(`${rl.failedIssues} failed`);
+        if (rl.searchRateLimited > 0) rlParts.push(`${rl.searchRateLimited} search`);
+        if (rl.visitorIpLimited > 0) rlParts.push(`${rl.visitorIpLimited} visitor cap`);
+        const rlLabel =
+          rlParts.length > 0
+            ? `Rate limit hits: ${k.rateLimitHits} (${rlParts.join(', ')})`
+            : `Rate limit hits: ${k.rateLimitHits}`;
+
+        const cs = k.citationSources || {};
+        const citationPill =
+          (cs.openAlex || 0) + (cs.s2Fallback || 0) > 0
+            ? `<span class="health-pill"><span class="dot ${cs.s2Fallback > 0 ? 'is-warn' : ''}"></span>Citations: ${cs.openAlex || 0} OpenAlex · ${cs.s2Fallback || 0} S2 fallback</span>`
+            : '';
+
+        $('reliability-pills').innerHTML = `
+          <span class="health-pill"><span class="dot"></span>${k.cacheHits} fast saved · ${k.freshBuilds} fresh lookups</span>
+          <span class="health-pill"><span class="dot ${k.llmFallbackCount > k.llmLiveCount ? 'is-warn' : ''}"></span>AI copy: ${k.llmLiveCount} · Standard copy: ${k.llmFallbackCount}</span>
+          <span class="health-pill"><span class="dot ${k.rateLimitHits > 0 ? 'is-warn' : ''}"></span>${esc(rlLabel)}</span>
+          ${citationPill}
+        `;
+
+        // 7. Top Researchers
+        const resEl = $('top-researchers-list');
+        if (!data.topResearchers || data.topResearchers.length === 0) {
+          resEl.innerHTML = '<div class="empty-state">No printed researchers yet in this time window.</div>';
+        } else {
+          const maxC = Math.max(1, ...data.topResearchers.map((r) => r.count));
+          resEl.innerHTML = data.topResearchers
+            .map((r) => {
+              const pct = Math.max(4, Math.round((r.count / maxC) * 100));
+              const link = r.latestStoryId
+                ? `<a class="open-link" href="/issue/${encodeURIComponent(r.latestStoryId)}" target="_blank" rel="noopener">Open ↗</a>`
+                : '';
+              return `
+                <div class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-name">${esc(r.authorName)}</span>
+                    <span class="bar-row-count">${r.count}× ${link}</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+
+        // 8. Common Errors
+        const errEl = $('top-errors-list');
+        if (!data.topErrors || data.topErrors.length === 0) {
+          errEl.innerHTML = '<div class="empty-state">No errors recorded in this time window.</div>';
+        } else {
+          const maxE = Math.max(1, ...data.topErrors.map((x) => x.count));
+          const codeLabels = {
+            RATE_LIMITED_PARTIAL: 'Partial Print (S2 429)',
+            RATE_LIMITED: 'Rate Limited (Blocked / Failed)',
+            SEARCH_RATE_LIMITED: 'Search Rate Limited (429)',
+          };
+          errEl.innerHTML = data.topErrors
+            .map((x) => {
+              const pct = Math.max(6, Math.round((x.count / maxE) * 100));
+              const isWarn = x.severity === 'warning' || x.code === 'RATE_LIMITED_PARTIAL';
+              const barColor = isWarn ? 'var(--amber)' : 'var(--red)';
+              const displayCode = codeLabels[x.code] || x.code;
+              return `
+                <div class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-name" title="${esc(x.sampleMessage)}">${esc(displayCode)} — <span class="muted-cell">${esc(x.sampleMessage)}</span></span>
+                    <span class="bar-row-count">${x.count}×</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+
+        // 9. System Health
+        $('system-health-pills').innerHTML = `
+          <span class="health-pill"><span class="dot"></span>Printing right now: ${h.activeJobsCount}</span>
+          <span class="health-pill"><span class="dot"></span>Saved issues: ${h.totalSavedStories.toLocaleString()}</span>
+          <span class="health-pill"><span class="dot"></span>Saved academic records: ${h.totalCachedApiResponses.toLocaleString()}</span>
+          <span class="health-pill"><span class="dot"></span>Database size: ${formatBytes(h.dbSizeBytes)}</span>
+          <span class="health-pill"><span class="dot ${h.semanticScholarKeyConfigured ? '' : 'is-warn'}"></span>Semantic Scholar key: ${h.semanticScholarKeyConfigured ? 'Connected' : 'Shared public pool'}</span>
+          <span class="health-pill"><span class="dot ${h.openAlexKeyConfigured ? '' : 'is-warn'}"></span>OpenAlex key: ${h.openAlexKeyConfigured ? 'Connected' : 'Keyless shared pool'}</span>
+          <span class="health-pill"><span class="dot ${h.llmConfigured ? '' : 'is-warn'}"></span>AI writer (${esc(h.llmProvider)}): ${h.llmConfigured ? 'Active' : 'Standard text mode'}</span>
+        `;
+      }
+
+      function renderBarList(el, items, labelFn, countFn, colorClass, emptyText) {
+        if (!items.length) {
+          el.innerHTML = `<div class="empty-state">${esc(emptyText)}</div>`;
+          return;
+        }
+        const max = Math.max(1, ...items.map(countFn));
+        el.innerHTML = items
+          .map((item) => {
+            const c = countFn(item);
+            const pct = Math.max(4, Math.round((c / max) * 100));
+            return `
+              <div class="bar-row">
+                <div class="bar-row-head">
+                  <span class="bar-row-name">${esc(labelFn(item))}</span>
+                  <span class="bar-row-count">${c.toLocaleString()}</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill ${colorClass}" style="width:${pct}%"></div></div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderDailyChart(series) {
+        const box = $('daily-chart-box');
+        if (!series.length) {
+          box.innerHTML = '<div class="empty-state">Activity will appear here once visitors start using the site.</div>';
+          return;
+        }
+        const W = Math.max(540, series.length * 36);
+        const H = 175;
+        const padL = 32;
+        const padR = 12;
+        const padT = 14;
+        const padB = 28;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxVal = Math.max(
+          2,
+          ...series.map((d) => Math.max(d.visits, d.issues, d.opens))
+        );
+        const step = plotW / series.length;
+        const barW = Math.max(4, Math.min(12, step * 0.24));
+
+        const bars = series
+          .map((d, idx) => {
+            const cx = padL + idx * step + step / 2;
+            const hV = (d.visits / maxVal) * plotH;
+            const hI = (d.issues / maxVal) * plotH;
+            const hO = (d.opens / maxVal) * plotH;
+            const showLabel = series.length <= 12 || idx % Math.ceil(series.length / 8) === 0 || idx === series.length - 1;
+            const shortDate = d.date.slice(5);
+            return `
+              <g>
+                <title>${esc(d.date)}: ${d.visits} visits, ${d.issues} printed, ${d.opens} link opens</title>
+                <rect x="${(cx - barW * 1.5).toFixed(1)}" y="${(padT + plotH - hV).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hV).toFixed(1)}" rx="2" fill="#141413" opacity="0.22" />
+                <rect x="${(cx - barW * 0.45).toFixed(1)}" y="${(padT + plotH - hI).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(d.issues ? 2 : 0, hI).toFixed(1)}" rx="2" fill="#d9381e" />
+                <rect x="${(cx + barW * 0.6).toFixed(1)}" y="${(padT + plotH - hO).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(d.opens ? 2 : 0, hO).toFixed(1)}" rx="2" fill="#0b5d46" />
+                ${showLabel ? `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#5f5b52" font-family="JetBrains Mono, monospace">${esc(shortDate)}</text>` : ''}
+              </g>
+            `;
+          })
+          .join('');
+
+        box.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:190px;display:block" role="img" aria-label="Daily usage chart">
+            <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(20,20,19,0.16)" />
+            <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" font-size="10" fill="#5f5b52" font-family="JetBrains Mono, monospace">${maxVal}</text>
+            <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="10" fill="#5f5b52" font-family="JetBrains Mono, monospace">0</text>
+            ${bars}
+          </svg>
+        `;
+      }
+
+      function renderEvents(data) {
+        state.totalEvents = data.total || 0;
+        $('feed-count-label').textContent = `${state.totalEvents.toLocaleString()} matching events`;
+
+        const tbody = $('events-tbody');
+        if (!data.events || data.events.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No matching requests found for this filter.</td></tr>`;
+        } else {
+          tbody.innerHTML = data.events
+            .map((ev) => {
+              const primaryLabel = ev.authorName || ev.queryText || (ev.eventType === 'page_visit' ? 'Landing page' : '—');
+              const subLine =
+                ev.authorName && ev.queryText && ev.queryText !== ev.authorName
+                  ? `<div class="muted-cell">${esc(ev.queryText)}</div>`
+                  : '';
+              const inspectCell = ev.storyId
+                ? `<a class="open-link" href="/issue/${encodeURIComponent(ev.storyId)}" target="_blank" rel="noopener">Open Issue ↗</a>`
+                : '<span class="muted-cell">—</span>';
+              return `
+                <tr>
+                  <td class="mono muted-cell" style="white-space:nowrap">${esc(formatTime(ev.createdAt))}</td>
+                  <td>${actionBadge(ev)}</td>
+                  <td><strong>${esc(primaryLabel)}</strong>${subLine}</td>
+                  <td class="muted-cell">${esc(ev.source || 'Direct')}</td>
+                  <td>${renderOutcome(ev)}</td>
+                  <td>${inspectCell}</td>
+                </tr>
+              `;
+            })
+            .join('');
+        }
+
+        const start = state.totalEvents === 0 ? 0 : state.offset + 1;
+        const end = Math.min(state.totalEvents, state.offset + (data.events?.length || 0));
+        $('pagination-info').textContent = `Showing ${start}–${end} of ${state.totalEvents.toLocaleString()}`;
+        $('prev-page-btn').disabled = state.offset <= 0;
+        $('next-page-btn').disabled = state.offset + state.limit >= state.totalEvents;
+      }
+
+      async function loadAllData() {
+        const demosParam = state.includeDemos ? '1' : '0';
+        const summaryUrl = `/api/admin/summary?range=${encodeURIComponent(state.range)}&demos=${demosParam}`;
+        const eventsUrl = `/api/admin/events?range=${encodeURIComponent(state.range)}&demos=${demosParam}&category=${encodeURIComponent(state.category)}&q=${encodeURIComponent(state.search)}&limit=${state.limit}&offset=${state.offset}`;
+
+        const [sumRes, evRes] = await Promise.all([fetch(summaryUrl), fetch(eventsUrl)]);
+        if (sumRes.status === 401 || evRes.status === 401) {
+          showAuthScreen(true);
+          return;
+        }
+        if (sumRes.ok) renderSummary(await sumRes.json());
+        if (evRes.ok) renderEvents(await evRes.json());
+      }
+
+      async function loadEventsOnly() {
+        const demosParam = state.includeDemos ? '1' : '0';
+        const eventsUrl = `/api/admin/events?range=${encodeURIComponent(state.range)}&demos=${demosParam}&category=${encodeURIComponent(state.category)}&q=${encodeURIComponent(state.search)}&limit=${state.limit}&offset=${state.offset}`;
+        const evRes = await fetch(eventsUrl);
+        if (evRes.status === 401) {
+          showAuthScreen(true);
+          return;
+        }
+        if (evRes.ok) renderEvents(await evRes.json());
+      }
+
+      function showAuthScreen(configured) {
+        $('dashboard-screen').hidden = true;
+        $('auth-screen').hidden = false;
+        $('not-configured-box').hidden = configured;
+        $('login-form').hidden = !configured;
+        if (configured) $('admin-password-input').focus();
+      }
+
+      function showDashboard() {
+        $('auth-screen').hidden = true;
+        $('dashboard-screen').hidden = false;
+        loadAllData();
+      }
+
+      async function boot() {
+        try {
+          const res = await fetch('/api/admin/me');
+          const me = await res.json();
+          if (!me.configured) {
+            showAuthScreen(false);
+            return;
+          }
+          if (me.authenticated) {
+            const next = new URLSearchParams(window.location.search).get('next');
+            if (next && next.startsWith('/') && !next.startsWith('//')) {
+              window.location.replace(next);
+              return;
+            }
+            showDashboard();
+          } else {
+            showAuthScreen(true);
+          }
+        } catch {
+          showAuthScreen(true);
+        }
+      }
+
+      $('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = $('login-error');
+        errEl.hidden = true;
+        const password = $('admin-password-input').value;
+        $('login-submit-btn').disabled = true;
+        try {
+          const res = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            errEl.textContent = data.error || 'Incorrect password.';
+            errEl.hidden = false;
+            return;
+          }
+          $('admin-password-input').value = '';
+          const next = new URLSearchParams(window.location.search).get('next');
+          if (next && next.startsWith('/') && !next.startsWith('//')) {
+            window.location.href = next;
+            return;
+          }
+          showDashboard();
+        } catch {
+          errEl.textContent = 'Could not reach the server. Please try again.';
+          errEl.hidden = false;
+        } finally {
+          $('login-submit-btn').disabled = false;
+        }
+      });
+
+      $('logout-btn').addEventListener('click', async () => {
+        await fetch('/api/admin/logout', { method: 'POST' });
+        showAuthScreen(true);
+      });
+
+      $('refresh-btn').addEventListener('click', () => loadAllData());
+
+      $('download-csv-btn').addEventListener('click', () => {
+        const demosParam = state.includeDemos ? '1' : '0';
+        const url = `/api/admin/export.csv?range=${encodeURIComponent(state.range)}&demos=${demosParam}&category=${encodeURIComponent(state.category)}&q=${encodeURIComponent(state.search)}`;
+        window.location.href = url;
+      });
+
+      document.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          state.range = btn.getAttribute('data-range') || '7d';
+          state.offset = 0;
+          loadAllData();
+        });
+      });
+
+      $('include-demos-toggle').addEventListener('change', (e) => {
+        state.includeDemos = Boolean(e.target.checked);
+        state.offset = 0;
+        loadAllData();
+      });
+
+      document.querySelectorAll('.chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('.chip').forEach((c) => c.classList.remove('is-active'));
+          chip.classList.add('is-active');
+          state.category = chip.getAttribute('data-cat') || 'all';
+          state.offset = 0;
+          loadEventsOnly();
+        });
+      });
+
+      let searchTimer = null;
+      $('feed-search-input').addEventListener('input', (e) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          state.search = String(e.target.value || '').trim();
+          state.offset = 0;
+          loadEventsOnly();
+        }, 250);
+      });
+
+      $('prev-page-btn').addEventListener('click', () => {
+        state.offset = Math.max(0, state.offset - state.limit);
+        loadEventsOnly();
+      });
+
+      $('next-page-btn').addEventListener('click', () => {
+        state.offset += state.limit;
+        loadEventsOnly();
+      });
+
+      boot();
+    </script>
+  </body>
+</html>

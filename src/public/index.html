@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Research Wrapped — 2026 Annual Research Edition</title>
+    <!-- SOCIAL_META_START -->
+    <meta name="description" content="Turn your Semantic Scholar profile into a flip-through scientific magazine issue — with global impact maps, verbatim citations, unexpected cross-field connections, and a personal 5×5 crossword." />
+    <meta property="og:site_name" content="Research Wrapped" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://research-wrapped-2026.fly.dev/" />
+    <meta property="og:title" content="Research Wrapped — 2026 Annual Research Edition" />
+    <meta property="og:description" content="Turn your Semantic Scholar profile into a flip-through scientific magazine issue — with global impact maps, verbatim citations, unexpected cross-field connections, and a personal 5×5 crossword." />
+    <meta property="og:image" content="https://research-wrapped-2026.fly.dev/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Research Wrapped 2026 Edition — turn any Semantic Scholar profile into a flip-through scientific magazine issue with global impact maps, verbatim citations, and a personal crossword." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Research Wrapped — 2026 Annual Research Edition" />
+    <meta name="twitter:description" content="Turn your Semantic Scholar profile into a flip-through scientific magazine issue — with global impact maps, verbatim citations, unexpected cross-field connections, and a personal 5×5 crossword." />
+    <meta name="twitter:image" content="https://research-wrapped-2026.fly.dev/og-image.png" />
+    <meta name="twitter:image:alt" content="Research Wrapped 2026 Edition — turn any Semantic Scholar profile into a flip-through scientific magazine issue with global impact maps, verbatim citations, and a personal crossword." />
+    <!-- SOCIAL_META_END -->
+    <link rel="icon" type="image/svg+xml" href="/citation-asterisk.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/maplibre-gl@5.8.0/dist/maplibre-gl.css"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main id="app-root">
+      <!-- ====================================================
+           SCREEN 1: MINIMAL LANDING (AND /debug NEWSSTAND)
+           ==================================================== -->
+      <section id="landing-screen" class="newsstand-screen" aria-labelledby="newsstand-title">
+        <div class="newsstand-shell">
+          <div id="debug-mode-banner" class="debug-mode-banner" hidden>
+            <span class="mono-tag">DEBUG NEWSSTAND · /debug</span>
+            <a href="/" class="debug-mode-link">← Landing</a>
+          </div>
+
+          <div class="newsstand-hero">
+            <div class="editorial-kicker">2026</div>
+            <h1 id="newsstand-title" class="newsstand-headline">
+              Research <em>Wrapped</em><svg class="brand-asterisk" viewBox="0 0 128 128" fill="none" aria-hidden="true"><g fill="currentColor"><path d="M54 12H74V116H54Z"/><path d="M54 12H74V116H54Z" transform="rotate(60 64 64)"/><path d="M54 12H74V116H54Z" transform="rotate(120 64 64)"/></g></svg>
+            </h1>
+            <p class="newsstand-deck">Your year in research.</p>
+
+            <div id="restored-story-banner" class="resume-ribbon" hidden>
+              <div class="resume-ribbon-text">
+                <span class="resume-dot" aria-hidden="true"></span>
+                <span>Continue <strong id="restored-story-label">last issue</strong></span>
+              </div>
+              <button type="button" id="resume-saved-story-btn" class="editorial-btn editorial-btn-ink">
+                Open →
+              </button>
+            </div>
+
+            <form id="scholar-form" class="issue-composer" novalidate>
+              <div class="composer-row">
+                <div class="composer-input-wrap" id="composer-input-wrap">
+                  <label for="scholar-url-input" class="sr-only">
+                    Researcher name or Scholar profile URL
+                  </label>
+                  <input
+                    id="scholar-url-input"
+                    name="scholarUrl"
+                    type="text"
+                    class="composer-input"
+                    placeholder="Enter your name…"
+                    autocomplete="off"
+                    required
+                  />
+                  <div id="selected-researcher-pill" class="selected-researcher-pill" hidden>
+                    <span class="selected-pill-check" aria-hidden="true">✓</span>
+                    <button type="button" id="selected-pill-edit" class="selected-pill-body" title="Click to search for someone else">
+                      <strong id="selected-pill-name" class="selected-pill-name"></strong>
+                      <span id="selected-pill-meta" class="selected-pill-meta"></span>
+                    </button>
+                    <button type="button" id="selected-pill-clear" class="selected-pill-clear" aria-label="Clear selected researcher" title="Clear selection">
+                      ×
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" id="submit-profile-btn" class="editorial-btn editorial-btn-vermilion">
+                  Print My Issue →
+                </button>
+                <div id="inline-author-dropdown" class="inline-author-dropdown" hidden></div>
+              </div>
+
+              <div id="landing-error" class="editorial-error" role="alert" hidden></div>
+            </form>
+          </div>
+
+          <!-- Debug-Only Newsstand Rack: Cached Real Issues as Miniature Magazine Covers (/debug) -->
+          <section id="showcase-section" class="newsstand-rack-section" hidden>
+            <div class="rack-header">
+              <div>
+                <div class="rack-kicker">ON THE NEWSSTAND</div>
+                <h2 class="rack-title">Fresh Off the Press</h2>
+              </div>
+            </div>
+            <div id="showcase-stories-grid" class="magazine-rack-grid"></div>
+          </section>
+
+          <!-- Debug-Only Sample Demo Editions (/debug) -->
+          <section id="sample-editions-section" class="sample-editions-section" aria-label="Sample editions" hidden>
+            <div class="rack-header">
+              <div>
+                <div class="rack-kicker">SAMPLE EDITIONS</div>
+                <h2 class="rack-title">Instant Archive Previews</h2>
+              </div>
+              <button type="button" id="quick-demo-btn" class="editorial-btn editorial-btn-outline">
+                Open Featured Sample →
+              </button>
+            </div>
+            <div id="demo-profiles-grid" class="sample-editions-grid"></div>
+          </section>
+
+          <footer class="landing-credit">
+            <span>by</span>
+            <a
+              href="https://gabrielstanovsky.github.io/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="landing-credit-link"
+            >
+              Gabriel Stanovsky
+            </a>
+            <a
+              href="https://github.com/gabrielStanovsky/ResearchWrapped"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="landing-credit-github"
+              aria-label="View Research Wrapped on GitHub"
+              title="View on GitHub"
+            >
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8" />
+              </svg>
+            </a>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           SCREEN 2: MINIMAL LOADING PRESS
+           ==================================================== -->
+      <section id="progress-screen" class="press-screen" hidden aria-label="Generating issue">
+        <div class="press-sheet">
+          <div class="press-meter-hero" role="region" aria-label="Issue generation progress">
+            <div class="press-meter-head">
+              <span id="progress-eyebrow" class="press-phase-note">2026 Edition</span>
+              <span id="progress-percent" class="press-percent">4%</span>
+            </div>
+            <div
+              class="press-bar-track"
+              role="progressbar"
+              id="progress-bar-track"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="4"
+            >
+              <div id="progress-bar-fill" class="press-bar-fill" style="width: 4%"></div>
+            </div>
+            <p id="progress-live-footnote" class="press-live-footnote">
+              Gathering your publications…
+            </p>
+          </div>
+
+          <div id="job-error-box" class="editorial-error" role="alert" hidden>
+            <strong id="job-error-title">Could Not Print Issue</strong>
+            <p id="job-error-message"></p>
+          </div>
+
+          <div class="press-actions">
+            <button type="button" id="cancel-job-btn" class="press-cancel-link">
+              Cancel
+            </button>
+            <button type="button" id="retry-job-btn" class="editorial-btn editorial-btn-vermilion" hidden>
+              Retry
+            </button>
+            <button type="button" id="error-demo-btn" class="editorial-btn editorial-btn-ink" hidden>
+              Sample Issue
+            </button>
+            <button type="button" id="error-back-btn" class="editorial-btn editorial-btn-outline" hidden>
+              ← Back
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           SCREEN 3: FULL-SCREEN SCIENTIFIC MAGAZINE READER
+           ==================================================== -->
+      <section id="story-screen" class="reader-desk" hidden aria-label="Scientific Magazine Reader">
+        <!-- Physical Magazine Book Stage -->
+        <div class="reader-stage">
+          <button
+            type="button"
+            id="desktop-prev-btn"
+            class="page-turn-btn page-turn-prev"
+            aria-label="Previous magazine page"
+            title="Previous page (←)"
+          >
+            <span class="turn-arrow" aria-hidden="true">‹</span>
+            <span class="turn-caption">PREV</span>
+          </button>
+
+          <div id="magazine-book-wrap" class="magazine-book-wrap">
+            <div id="magazine-sheet" class="magazine-sheet" data-page-kind="year_overview">
+              <!-- Stacked paper right-edge depth & left spine crease -->
+              <div class="sheet-spine-crease" aria-hidden="true"></div>
+
+              <div id="card-flipper" class="sheet-flipper">
+                <!-- FRONT: EDITORIAL MAGAZINE PAGE -->
+                <article id="card-front" class="sheet-face sheet-front" aria-label="Magazine page front">
+                  <div id="card-front-content" class="sheet-front-inner"></div>
+                </article>
+
+                <!-- BACK: SCIENTIFIC FIGURES & DATA APPENDIX -->
+                <article
+                  id="card-back"
+                  class="sheet-face sheet-back"
+                  aria-label="Scientific figures and supporting data"
+                  aria-hidden="true"
+                >
+                  <div class="appendix-header">
+                    <div class="appendix-header-meta">
+                      <h3 id="back-card-title" class="appendix-title">Details</h3>
+                    </div>
+                    <button
+                      type="button"
+                      id="flip-to-front-btn"
+                      class="appendix-close-btn"
+                      aria-label="Back to page"
+                    >
+                      ← Back to Page
+                    </button>
+                  </div>
+
+                  <div id="card-back-scroll" class="appendix-scroll"></div>
+                </article>
+              </div>
+
+              <!-- Unintrusive Corner Page Counter (X / Y) -->
+              <span id="page-corner-folio" class="page-corner-folio" aria-live="polite">1 / 12</span>
+
+              <!-- Universal Bottom-Left (Prev) & Bottom-Right (Next) Peeling Corners (works on front & details side!) -->
+              <div id="page-corner-peek-host" class="page-corner-peek-host"></div>
+
+              <!-- Clipped 60fps Diagonal Corner-Peel Overlay Stage -->
+              <div id="page-turn-stage" class="page-turn-stage" aria-hidden="true">
+                <div id="page-turn-leaf" class="page-turn-leaf">
+                  <div id="page-turn-leaf-content" class="leaf-front-inner"></div>
+                </div>
+                <svg id="page-peel-fx-svg" class="page-peel-fx-svg" viewBox="0 0 560 760" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="peel-under-shadow-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#000000" stop-opacity="0.38" />
+                      <stop offset="28%" stop-color="#000000" stop-opacity="0.16" />
+                      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+                    </linearGradient>
+                    <linearGradient id="peel-verso-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#c6baa4" />
+                      <stop offset="8%" stop-color="#ebe2d2" />
+                      <stop offset="22%" stop-color="#fffef9" />
+                      <stop offset="48%" stop-color="#f3ece0" />
+                      <stop offset="100%" stop-color="#dfd5c3" />
+                    </linearGradient>
+                    <filter id="peel-drop-shadow" x="-25%" y="-25%" width="150%" height="150%">
+                      <feDropShadow dx="1" dy="4" stdDeviation="9" flood-color="#000000" flood-opacity="0.3" />
+                    </filter>
+                  </defs>
+                  <polygon id="peel-shadow-poly" points="" fill="url(#peel-under-shadow-grad)" />
+                  <polygon id="peel-verso-poly" points="" fill="url(#peel-verso-grad)" filter="url(#peel-drop-shadow)" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <span id="mobile-dock-folio" class="mobile-dock-folio" aria-live="polite">1 / 12</span>
+
+          <button
+            type="button"
+            id="desktop-next-btn"
+            class="page-turn-btn page-turn-next"
+            aria-label="Next magazine page"
+            title="Next page (→)"
+          >
+            <span class="turn-arrow" aria-hidden="true">›</span>
+            <span class="turn-caption">NEXT</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script
+      src="https://unpkg.com/maplibre-gl@5.8.0/dist/maplibre-gl.js"
+      crossorigin="anonymous"
+    ></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+.env.*
+.env~
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+node_modules/
+screenshots/
+test/
+README.md
+*.mp4
+.DS_Store
