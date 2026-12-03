@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { classifyTrafficSource, resetRateLimitsForTests } from '../src/analytics.ts';
-import { getDb, recordUsageEvent, resetDbForTests } from '../src/db.ts';
+import { getDb, listShowcaseStories, recordUsageEvent, resetDbForTests, saveStory } from '../src/db.ts';
 import {
   noteS2Cooldown,
   resetS2PacerForTests,
@@ -1482,5 +1482,208 @@ describe('API & Semantic Scholar Pipeline Integration Tests (In-Process Router +
     assert.match(failedEv.errorMessage, /HTTP 429/);
     assert.equal(searchEv.errorCode, 'RATE_LIMITED');
     assert.match(searchEv.errorMessage, /HTTP 429/);
+  });
+
+  it('returns ALL unique non-demo reports on GET /api/debug/newsstand (past 30), normalizes institutions, deduplicates shards, and preserves distinct homonyms', async () => {
+    const makeMockStory = (opts: {
+      id: string;
+      authorId: string;
+      name: string;
+      affiliation: string | null;
+      affiliations?: string[];
+      createdAt: string;
+      countriesCount?: number;
+      citationLinks?: number;
+      cardCount?: number;
+    }): Story => ({
+      id: opts.id,
+      primaryProvider: opts.authorId.startsWith('gs:') ? 'google_scholar' : 'semantic_scholar',
+      researcher: {
+        id: `res_${opts.authorId}`,
+        name: opts.name,
+        affiliation: opts.affiliation,
+        affiliations: opts.affiliations ?? (opts.affiliation ? [opts.affiliation] : []),
+        submittedUrl: `https://www.semanticscholar.org/author/${opts.authorId}`,
+        canonicalUrl: `https://www.semanticscholar.org/author/${opts.authorId}`,
+        semanticScholarAuthorId: opts.authorId,
+        hIndex: 25,
+        interests: ['Computer Science', 'Natural Language Processing'],
+      },
+      year: 2026,
+      isCurrentYear: true,
+      yearLabel: '2026 · Year so far',
+      retrievalCutoff: opts.createdAt,
+      isDemo: false,
+      demoLabel: null,
+      attribution: {
+        providerName: 'Semantic Scholar',
+        providerUrl: 'https://www.semanticscholar.org',
+        notice: 'Test attribution',
+      },
+      dataSources: [],
+      coverage: {
+        completeness: 'complete',
+        inspectedPapers: 20,
+        totalProfilePapers: 20,
+        excludedUnknownYearCitations: 0,
+        paginationTruncated: false,
+        selfCitationsIncluded: false,
+        warnings: [],
+      },
+      generationVersions: {
+        schemaVersion: '2.0.0-s2',
+        metricEngineVersion: '5.5.1',
+        promptVersion: '5.0.4',
+        llmModel: 'gemini/gemini-3.5-flash',
+        llmStatus: 'validated',
+      },
+      cards: Array.from({ length: opts.cardCount ?? 10 }, (_, idx) => ({
+        id: `${opts.id}_c_${idx}`,
+        index: idx,
+        kind: idx === 0 ? 'year_overview' : idx === 1 ? 'research_passport' : 'recap',
+        layout: 'hero_number',
+        themePalette: 'aurora',
+        eyebrow: 'TEST',
+        headline: `${opts.name} 2026 Headline`,
+        conciseBody: 'Body',
+        highlightStat: { value: `${opts.countriesCount ?? 40} Countries`, label: 'Global Footprint' },
+        quoteBlock: null,
+        visualData:
+          idx === 0
+            ? { citationLinks: opts.citationLinks ?? 300, newPublications: 6, countriesCount: opts.countriesCount ?? 40 }
+            : idx === 1
+              ? { totalCountries: opts.countriesCount ?? 40 }
+              : {},
+        recommendedDurationSec: 8,
+        referencedWorkIds: [],
+        referencedMetricIds: [],
+        evidenceIds: [],
+        back: {
+          summary: '',
+          calculationAndMethod: '',
+          sourceProviders: [],
+          retrievedAt: opts.createdAt,
+          coverageLimitations: [],
+          selfCitationPolicy: '',
+          attribution: '',
+          metrics: [],
+          papers: [],
+          passages: [],
+        },
+      })),
+      createdAt: opts.createdAt,
+    });
+
+    // Save 36 unique researchers across multiple institutions (well beyond the old 30 limit!)
+    const rawAffs = [
+      'The Hebrew University of Jerusalem',
+      'Hebrew University of Jerusalem Israel',
+      'Allen Institute for AI',
+      'Allen Institute for Artificial Intelligence',
+      'Stanford University / NVIDIA',
+      'MIT',
+    ];
+    for (let i = 0; i < 36; i++) {
+      const aff = rawAffs[i % rawAffs.length];
+      const ts = new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString();
+      saveStory(
+        makeMockStory({
+          id: `story_unique_${i}`,
+          authorId: `${10000 + i}`,
+          name: `Researcher ${i}`,
+          affiliation: aff,
+          createdAt: ts,
+          countriesCount: 20 + i,
+          citationLinks: 100 * (i + 1),
+        }),
+        `fp_unique_${i}`
+      );
+    }
+
+    // Add duplicate prints & shard/legacy variants of Researcher 0 (should collapse into 1 entry with printCount=3)
+    saveStory(
+      makeMockStory({
+        id: 'story_r0_older_shard',
+        authorId: '10000+99900',
+        name: 'Researcher 0',
+        affiliation: 'Hebrew University of Jerusalem',
+        createdAt: '2026-11-02T01:00:00.000Z',
+      }),
+      'fp_r0_merged'
+    );
+    saveStory(
+      makeMockStory({
+        id: 'story_r0_legacy_gs',
+        authorId: 'gs:legacyR0',
+        name: 'Researcher 0',
+        affiliation: 'Hebrew University of Jerusalem',
+        createdAt: '2026-10-15T01:00:00.000Z',
+      }),
+      'fp_r0_gs'
+    );
+    // Add a stub rename sharing the same S2 ID (like G. Lior -> Gili Lior)
+    saveStory(
+      makeMockStory({
+        id: 'story_r1_old_stub',
+        authorId: '10001',
+        name: 'R. 1',
+        affiliation: null,
+        createdAt: '2026-10-10T01:00:00.000Z',
+      }),
+      'fp_r1_stub'
+    );
+
+    // Add two genuine homonyms with disjoint S2 IDs and distinct institutions (BOTH must be preserved!)
+    saveStory(
+      makeMockStory({
+        id: 'story_homonym_mit',
+        authorId: '500001',
+        name: 'Wei Zhang',
+        affiliation: 'MIT',
+        createdAt: '2026-11-03T01:00:00.000Z',
+      }),
+      'fp_hom_mit'
+    );
+    saveStory(
+      makeMockStory({
+        id: 'story_homonym_eth',
+        authorId: '500002',
+        name: 'Wei Zhang',
+        affiliation: 'ETH Zurich',
+        createdAt: '2026-11-03T02:00:00.000Z',
+      }),
+      'fp_hom_eth'
+    );
+
+    // Clear story_newsstand_meta once to also exercise lazy backfill from stories table
+    getDb().exec('DELETE FROM story_newsstand_meta');
+
+    const listed = listShowcaseStories();
+    assert.equal(listed.length, 38, 'Must return all 36 unique researchers + 2 distinct homonyms');
+
+    const r0 = listed.find((s) => s.name === 'Researcher 0');
+    assert.ok(r0);
+    assert.equal(r0.id, 'story_r0_older_shard', 'Must keep newest merged story for Researcher 0');
+    assert.equal(r0.printCount, 3, 'Must tally collapsed duplicate/legacy prints');
+    assert.equal(r0.primaryInstitution, 'Hebrew University of Jerusalem');
+
+    const weiEntries = listed.filter((s) => s.name === 'Wei Zhang');
+    assert.equal(weiEntries.length, 2, 'Distinct-institution homonyms must both appear');
+    assert.deepEqual(
+      weiEntries.map((w) => w.primaryInstitution).sort(),
+      ['ETH Zurich', 'MIT']
+    );
+
+    const debugRes = await handleApiRequest('GET', '/api/debug/newsstand');
+    assert.equal(debugRes.status, 200);
+    const body = debugRes.body as {
+      showcaseStories: Array<{ id: string; isDebugFixture?: boolean; primaryInstitution?: string | null }>;
+      stats: { totalStories: number; totalInstitutions: number; totalPrints: number };
+    };
+    assert.equal(body.showcaseStories.length, 39, '1 QA fixture + all 38 real user reports');
+    assert.equal(body.showcaseStories[0].isDebugFixture, true);
+    assert.equal(body.stats.totalStories, 38);
+    assert.ok(body.stats.totalInstitutions >= 5);
+    assert.equal(body.stats.totalPrints, 41);
   });
 });

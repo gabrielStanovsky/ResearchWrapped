@@ -8,13 +8,33 @@ export const ALL_PAGES_DEBUG_STORY_ID = 'story_debug_all_pages_2026';
 
 export const ALL_PAGES_SHOWCASE_SUMMARY = {
   id: ALL_PAGES_DEBUG_STORY_ID,
+  authorId: '1000001',
   name: 'All Pages · Debug Showcase',
   affiliation: 'Complete 13-Page Gallery (All Ship-Ready Spreads)',
+  affiliations: [] as string[],
+  primaryInstitution: null as string | null,
+  institutions: [] as string[],
+  primaryField: 'Editorial QA Gallery',
+  interests: [] as string[],
+  year: 2026,
   yearLabel: '2026 · Debug',
   cardCount: 13,
   personaBadge: 'DEBUG GALLERY',
   profileUrl: 'https://www.semanticscholar.org/author/1000001',
   isBlend: false,
+  createdAt: '2026-11-28T12:00:00.000Z',
+  countriesCount: 64,
+  citationLinks: null as number | null,
+  newPublications: null as number | null,
+  coauthorsCount: null as number | null,
+  hIndex: null as number | null,
+  coverHeadline: 'Complete 13-Page Gallery exercising every ship-ready Research Wrapped spread.',
+  coverStat: { value: '13 Pages', label: 'All Spreads QA' },
+  llmStatus: 'prerecorded_demo',
+  hasWarnings: false,
+  isLegacySource: false,
+  isDebugFixture: true,
+  printCount: 1,
 };
 
 let cachedAllPagesStory: Story | null = null;

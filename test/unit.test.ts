@@ -10,6 +10,11 @@ import {
   buildResearchGamesPayload,
   ensureGamesCardOnStoredStory,
 } from '../src/pipeline/games.ts';
+import {
+  canonicalizeInstitutionName,
+  extractCanonicalInstitutions,
+  pickPrimaryResearchField,
+} from '../src/pipeline/institutions.ts';
 import { buildStoryFromDataset } from '../src/pipeline/jobRunner.ts';
 import {
   buildValidatedTrajectoryQuiz,
@@ -2889,5 +2894,81 @@ describe('In Dialogue Alluvial SVG Layout Containment & Long-Tail Bundling', () 
     assertSvgStrictlyContained(singleSvg);
     assert.ok(singleSvg.includes('cited your paper'), 'Single right paper should read "cited your paper"');
     assert.ok(singleSvg.includes('cited in their 2026 study'), 'Single left study should read "cited in their 2026 study"');
+  });
+});
+
+describe('Debug Newsstand Institution Normalization & Research Field Extraction', () => {
+  it('merges institutional spelling variants, strips academic titles/departments/countries, and splits joint appointments safely', () => {
+    // Hebrew University variants all map to the same canonical shelf
+    for (const raw of [
+      'Hebrew University of Jerusalem',
+      'The Hebrew University of Jerusalem',
+      'Hebrew University of Jerusalem Israel',
+      'Associate Professor, the School of Computer Science, the Hebrew University of Jerusalem',
+    ]) {
+      const res = extractCanonicalInstitutions(raw);
+      assert.equal(res.primaryInstitution, 'Hebrew University of Jerusalem', `Failed for "${raw}"`);
+    }
+
+    // AI2 + joint university splitting across multiple delimiter styles
+    const ai2Dual1 = extractCanonicalInstitutions(
+      'Hebrew University of Jerusalem · Allen Institute for Artificial Intelligence',
+      ['Hebrew University of Jerusalem', 'Allen Institute for Artificial Intelligence']
+    );
+    assert.deepEqual(ai2Dual1.institutions, [
+      'Hebrew University of Jerusalem',
+      'Allen Institute for AI',
+    ]);
+
+    const ai2Dual2 = extractCanonicalInstitutions(
+      'University of Washington; Allen Institute for Artificial Intelligence'
+    );
+    assert.deepEqual(ai2Dual2.institutions, ['University of Washington', 'Allen Institute for AI']);
+
+    const slashDual = extractCanonicalInstitutions('Stanford University / NVIDIA');
+    assert.deepEqual(slashDual.institutions, ['Stanford University', 'NVIDIA']);
+
+    const andDual = extractCanonicalInstitutions('Tel-Aviv University and Google DeepMind');
+    assert.deepEqual(andDual.institutions, ['Tel Aviv University', 'Google DeepMind']);
+
+    // Never split "University of Science and Technology" on "and"
+    const kust = extractCanonicalInstitutions('King Abdullah University of Science and Technology');
+    assert.deepEqual(kust.institutions, ['King Abdullah University of Science and Technology']);
+
+    // Strip country qualifiers & subunit clauses
+    const cam = extractCanonicalInstitutions('Cambridge University, Center for Human Inspired AI');
+    assert.deepEqual(cam.institutions, ['University of Cambridge']);
+
+    const biuGoogle = extractCanonicalInstitutions('Bar-Ilan University', [
+      'Bar-Ilan University',
+      'Google (United States)',
+    ]);
+    assert.deepEqual(biuGoogle.institutions, ['Bar-Ilan University', 'Google']);
+
+    const uwFb = extractCanonicalInstitutions('University of Washington · Facebook');
+    assert.deepEqual(uwFb.institutions, ['University of Washington', 'Meta']);
+
+    assert.equal(canonicalizeInstitutionName('Department of Computer Science'), null);
+    assert.equal(
+      canonicalizeInstitutionName('Department of Computer Science, Stanford University'),
+      'Stanford University'
+    );
+  });
+
+  it('picks informative specific research fields over generic Computer Science / Topic Modeling', () => {
+    assert.equal(
+      pickPrimaryResearchField(['Computer Science', 'Topic Modeling', 'Natural Language Processing Techniques']),
+      'Natural Language Processing'
+    );
+    assert.equal(
+      pickPrimaryResearchField(['Computer Science', 'Artificial Inteligence']),
+      'Artificial Intelligence'
+    );
+    assert.equal(
+      pickPrimaryResearchField(['natural language processing', 'machine learning']),
+      'Natural Language Processing'
+    );
+    assert.equal(pickPrimaryResearchField(['Computer Science']), 'Computer Science');
+    assert.equal(pickPrimaryResearchField([]), null);
   });
 });

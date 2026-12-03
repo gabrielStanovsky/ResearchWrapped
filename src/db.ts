@@ -9,7 +9,45 @@ import {
   hasSemanticScholarApiKey,
   SEMANTIC_SCHOLAR_ATTRIBUTION,
 } from './config.ts';
+import {
+  extractCanonicalInstitutions,
+  normalizeInstitutionKey,
+  pickPrimaryResearchField,
+} from './pipeline/institutions.ts';
 import type { Job, Story } from './types.ts';
+
+const NEWSSTAND_META_VERSION = 1;
+
+export interface ShowcaseStorySummary {
+  id: string;
+  authorId: string;
+  name: string;
+  affiliation: string | null;
+  affiliations: string[];
+  primaryInstitution: string | null;
+  institutions: string[];
+  primaryField: string | null;
+  interests: string[];
+  year: number;
+  yearLabel: string;
+  cardCount: number;
+  personaBadge: string | null;
+  profileUrl: string;
+  isBlend: boolean;
+  createdAt: string;
+  countriesCount: number | null;
+  citationLinks: number | null;
+  newPublications: number | null;
+  coauthorsCount: number | null;
+  hIndex: number | null;
+  coverHeadline: string | null;
+  coverStat: { value: string; label: string } | null;
+  llmStatus: string | null;
+  hasWarnings: boolean;
+  isLegacySource: boolean;
+  isDebugFixture: boolean;
+  printCount: number;
+}
 
 let dbInstance: DatabaseSync | null = null;
 let currentDbPath: string | null = null;
@@ -75,6 +113,20 @@ export function getDb(customPath?: string): DatabaseSync {
     );
 
     CREATE INDEX IF NOT EXISTS idx_stories_fingerprint ON stories(cache_fingerprint);
+    CREATE INDEX IF NOT EXISTS idx_stories_demo_created ON stories(is_demo, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS story_newsstand_meta (
+      story_id TEXT PRIMARY KEY,
+      meta_version INTEGER NOT NULL,
+      scholar_user_id TEXT NOT NULL,
+      year INTEGER NOT NULL,
+      is_demo INTEGER NOT NULL DEFAULT 0,
+      is_blend INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      summary_json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_newsstand_meta_demo_created
+      ON story_newsstand_meta(is_demo, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS jobs (
       id TEXT PRIMARY KEY,
@@ -226,6 +278,121 @@ function normalizeAndLabelStoredStory(rawStory: Story): Story {
   return rawStory;
 }
 
+function toFiniteNumber(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  return null;
+}
+
+export function buildShowcaseStorySummary(story: Story, printCount = 1): ShowcaseStorySummary {
+  const normalized = normalizeAndLabelStoredStory(story);
+  const authorId =
+    normalized.researcher.semanticScholarAuthorId ||
+    normalized.researcher.scholarUserId ||
+    'unknown';
+  const rawAffiliations = Array.isArray(normalized.researcher.affiliations)
+    ? normalized.researcher.affiliations.filter((a): a is string => typeof a === 'string' && Boolean(a.trim()))
+    : [];
+  const { primaryInstitution, institutions } = extractCanonicalInstitutions(
+    normalized.researcher.affiliation,
+    rawAffiliations
+  );
+  const interests = Array.isArray(normalized.researcher.interests)
+    ? normalized.researcher.interests
+        .map((s) => String(s || '').trim())
+        .filter(Boolean)
+        .slice(0, 5)
+    : [];
+  const primaryField = pickPrimaryResearchField(interests);
+
+  const cards = Array.isArray(normalized.cards) ? normalized.cards : [];
+  const coverCard = cards.find((c) => c.kind === 'year_overview') || cards[0] || null;
+  const globeCard = cards.find((c) => c.kind === 'research_passport') || null;
+  const personaCard = cards.find(
+    (c) => c.kind === 'open_discovery' || c.kind === 'title_personality' || c.kind === 'blend_intro'
+  );
+  const badge =
+    (personaCard?.visualData?.personaBadge as string) ||
+    (personaCard?.visualData?.duoName as string) ||
+    (personaCard?.visualData?.patternName as string) ||
+    null;
+
+  const globeVd = (globeCard?.visualData || {}) as Record<string, unknown>;
+  const coverVd = (coverCard?.visualData || {}) as Record<string, unknown>;
+  const countriesCount =
+    toFiniteNumber(globeVd.totalCountries) ??
+    toFiniteNumber(coverVd.countriesCount) ??
+    (Array.isArray(globeVd.countries) ? globeVd.countries.length : null);
+
+  const coverStat =
+    coverCard?.highlightStat && coverCard.highlightStat.value
+      ? {
+          value: String(coverCard.highlightStat.value),
+          label: String(coverCard.highlightStat.label || ''),
+        }
+      : null;
+
+  return {
+    id: normalized.id,
+    authorId,
+    name: normalized.researcher.name || 'Researcher',
+    affiliation: normalized.researcher.affiliation || null,
+    affiliations: rawAffiliations,
+    primaryInstitution,
+    institutions,
+    primaryField,
+    interests,
+    year: normalized.year,
+    yearLabel: normalized.yearLabel,
+    cardCount: cards.length,
+    personaBadge: badge,
+    profileUrl: normalized.researcher.canonicalUrl || normalized.researcher.submittedUrl || '',
+    isBlend: Boolean(normalized.isBlend),
+    createdAt: normalized.createdAt,
+    countriesCount,
+    citationLinks: toFiniteNumber(coverVd.citationLinks),
+    newPublications: toFiniteNumber(coverVd.newPublications),
+    coauthorsCount: toFiniteNumber(coverVd.coauthorsCount),
+    hIndex: toFiniteNumber(normalized.researcher.hIndex),
+    coverHeadline: coverCard?.headline ? String(coverCard.headline).trim().slice(0, 180) : null,
+    coverStat,
+    llmStatus: normalized.generationVersions?.llmStatus || null,
+    hasWarnings: Boolean(
+      normalized.coverage?.paginationTruncated || (normalized.coverage?.warnings?.length || 0) > 0
+    ),
+    isLegacySource: Boolean(
+      normalized.isLegacySource || normalized.primaryProvider === 'google_scholar'
+    ),
+    isDebugFixture: false,
+    printCount: Math.max(1, printCount),
+  };
+}
+
+function upsertStoryNewsstandMeta(db: DatabaseSync, summary: ShowcaseStorySummary, isDemo: boolean): void {
+  const stmt = db.prepare(`
+    INSERT INTO story_newsstand_meta (
+      story_id, meta_version, scholar_user_id, year, is_demo, is_blend, created_at, summary_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(story_id) DO UPDATE SET
+      meta_version = excluded.meta_version,
+      scholar_user_id = excluded.scholar_user_id,
+      year = excluded.year,
+      is_demo = excluded.is_demo,
+      is_blend = excluded.is_blend,
+      created_at = excluded.created_at,
+      summary_json = excluded.summary_json
+  `);
+  stmt.run(
+    summary.id,
+    NEWSSTAND_META_VERSION,
+    summary.authorId,
+    summary.year,
+    isDemo ? 1 : 0,
+    summary.isBlend ? 1 : 0,
+    summary.createdAt,
+    JSON.stringify(summary)
+  );
+}
+
 export function saveStory(story: Story, cacheFingerprint: string): void {
   const db = getDb();
   const authorId =
@@ -246,6 +413,12 @@ export function saveStory(story: Story, cacheFingerprint: string): void {
     JSON.stringify(story),
     story.createdAt
   );
+  try {
+    const summary = buildShowcaseStorySummary(story, 1);
+    upsertStoryNewsstandMeta(db, summary, Boolean(story.isDemo));
+  } catch {
+    // Non-fatal: listShowcaseStories will lazily backfill if needed
+  }
 }
 
 export function getStoryById(id: string): Story | null {
@@ -323,67 +496,183 @@ export function isJobCancelled(id: string): boolean {
   return Boolean(row && row.cancelled === 1);
 }
 
-export function listShowcaseStories(limit = 6): Array<{
-  id: string;
-  name: string;
-  affiliation: string | null;
-  yearLabel: string;
-  cardCount: number;
-  personaBadge: string | null;
-  profileUrl: string;
-  isBlend: boolean;
-}> {
-  const db = getDb();
-  const scanLimit = Math.max(40, Math.min(200, limit * 4));
-  const rows = db
-    .prepare(
-      'SELECT id, story_json FROM stories WHERE is_demo = 0 ORDER BY created_at DESC LIMIT ?'
-    )
-    .all(scanLimit) as Array<{ id: string; story_json: string }>;
+function extractShardIds(authorId: string): string[] {
+  if (!authorId || authorId === 'unknown') return [];
+  return authorId
+    .split('+')
+    .map((s) => s.trim())
+    .filter((s) => Boolean(s) && s !== 'unknown');
+}
 
-  const seenNames = new Set<string>();
-  const out: Array<{
+function isLegacyAuthorId(authorId: string): boolean {
+  return !authorId || authorId === 'unknown' || authorId.startsWith('gs:');
+}
+
+function shareInstitutionOrMissing(a: ShowcaseStorySummary, b: ShowcaseStorySummary): boolean {
+  if (a.institutions.length === 0 || b.institutions.length === 0) return true;
+  const setA = new Set(a.institutions.map(normalizeInstitutionKey));
+  return b.institutions.some((inst) => setA.has(normalizeInstitutionKey(inst)));
+}
+
+export function listShowcaseStories(limit?: number): ShowcaseStorySummary[] {
+  const db = getDb();
+  // Lightweight metadata-only scan (avoids reading multi-MB story_json overflow pages)
+  const metaRows = db
+    .prepare(
+      'SELECT id, scholar_user_id, year, created_at FROM stories WHERE is_demo = 0 ORDER BY created_at DESC'
+    )
+    .all() as Array<{ id: string; scholar_user_id: string; year: number; created_at: string }>;
+
+  if (metaRows.length === 0) return [];
+
+  // Keep the newest story per (scholar_user_id, year) and tally total prints
+  const latestByUidYear = new Map<
+    string,
+    { id: string; scholar_user_id: string; year: number; created_at: string; printCount: number }
+  >();
+  const orderedCandidates: Array<{
     id: string;
-    name: string;
-    affiliation: string | null;
-    yearLabel: string;
-    cardCount: number;
-    personaBadge: string | null;
-    profileUrl: string;
-    isBlend: boolean;
+    scholar_user_id: string;
+    year: number;
+    created_at: string;
+    printCount: number;
   }> = [];
 
-  for (const r of rows) {
-    if (out.length >= limit) break;
-    try {
-      const s = JSON.parse(r.story_json) as Story;
-      if (s.isBlend) continue;
-      const key = `${s.researcher.name.toLowerCase()}::${s.year}`;
-      if (seenNames.has(key)) continue;
-      seenNames.add(key);
-      const personaCard = s.cards.find(
-        (c) => c.kind === 'open_discovery' || c.kind === 'title_personality' || c.kind === 'blend_intro'
-      );
-      const badge =
-        (personaCard?.visualData?.personaBadge as string) ||
-        (personaCard?.visualData?.duoName as string) ||
-        (personaCard?.visualData?.patternName as string) ||
-        null;
-      out.push({
-        id: s.id,
-        name: s.researcher.name,
-        affiliation: s.researcher.affiliation,
-        yearLabel: s.yearLabel,
-        cardCount: s.cards.length,
-        personaBadge: badge,
-        profileUrl: s.researcher.canonicalUrl || s.researcher.submittedUrl,
-        isBlend: Boolean(s.isBlend),
-      });
-    } catch {
-      // skip invalid
+  for (const row of metaRows) {
+    const uidKey = `${row.scholar_user_id}::${row.year}`;
+    const existing = latestByUidYear.get(uidKey);
+    if (existing) {
+      existing.printCount += 1;
+    } else {
+      const entry = { ...row, printCount: 1 };
+      latestByUidYear.set(uidKey, entry);
+      orderedCandidates.push(entry);
     }
   }
-  return out;
+
+  // Load pre-computed lightweight newsstand summaries from cache table
+  const cachedMap = new Map<string, ShowcaseStorySummary>();
+  const cachedRows = db
+    .prepare(
+      'SELECT story_id, summary_json FROM story_newsstand_meta WHERE is_demo = 0 AND meta_version = ?'
+    )
+    .all(NEWSSTAND_META_VERSION) as Array<{ story_id: string; summary_json: string }>;
+
+  for (const r of cachedRows) {
+    try {
+      cachedMap.set(r.story_id, JSON.parse(r.summary_json) as ShowcaseStorySummary);
+    } catch {
+      // will lazily backfill below
+    }
+  }
+
+  // Lazily backfill any candidate story missing from story_newsstand_meta
+  const missingIds = orderedCandidates.filter((c) => !cachedMap.has(c.id));
+  if (missingIds.length > 0) {
+    const selectStoryStmt = db.prepare('SELECT story_json FROM stories WHERE id = ?');
+    let inTx = false;
+    try {
+      db.exec('BEGIN');
+      inTx = true;
+    } catch {
+      inTx = false;
+    }
+    try {
+      for (const cand of missingIds) {
+        const row = selectStoryStmt.get(cand.id) as { story_json: string } | undefined;
+        if (!row) continue;
+        try {
+          const parsed = JSON.parse(row.story_json) as Story;
+          const summary = buildShowcaseStorySummary(parsed, cand.printCount);
+          upsertStoryNewsstandMeta(db, summary, false);
+          cachedMap.set(cand.id, summary);
+        } catch {
+          // skip corrupt JSON
+        }
+      }
+      if (inTx) db.exec('COMMIT');
+    } catch {
+      if (inTx) {
+        try {
+          db.exec('ROLLBACK');
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  // Deduplicate across merged S2 shards, renamed stubs (e.g. G. Lior -> Gili Lior), and legacy gs: stories
+  // while preserving genuine same-name homonyms with distinct S2 IDs and distinct institutions.
+  const seenShardToIndex = new Map<string, number>();
+  const seenNameToIndices = new Map<string, number[]>();
+  const out: ShowcaseStorySummary[] = [];
+  const effectiveLimit =
+    typeof limit === 'number' && Number.isFinite(limit) && limit > 0 ? limit : Infinity;
+
+  for (const cand of orderedCandidates) {
+    const cached = cachedMap.get(cand.id);
+    if (!cached || cached.isBlend) continue;
+    const summary: ShowcaseStorySummary = {
+      ...cached,
+      printCount: cand.printCount,
+    };
+
+    const shards = extractShardIds(summary.authorId);
+    let duplicateIdx: number | undefined;
+    for (const shard of shards) {
+      const idx = seenShardToIndex.get(`${shard}::${summary.year}`);
+      if (idx !== undefined) {
+        duplicateIdx = idx;
+        break;
+      }
+    }
+
+    const nameKey = `${summary.name.trim().toLowerCase()}::${summary.year}`;
+    if (duplicateIdx === undefined) {
+      const priorIndices = seenNameToIndices.get(nameKey);
+      if (priorIndices) {
+        for (const idx of priorIndices) {
+          const existing = out[idx];
+          if (
+            isLegacyAuthorId(summary.authorId) ||
+            isLegacyAuthorId(existing.authorId) ||
+            shareInstitutionOrMissing(existing, summary)
+          ) {
+            duplicateIdx = idx;
+            break;
+          }
+        }
+      }
+    }
+
+    if (duplicateIdx !== undefined) {
+      out[duplicateIdx].printCount += summary.printCount;
+      // Also backfill affiliation onto newer record if newer lacked it and older had it
+      if (!out[duplicateIdx].primaryInstitution && summary.primaryInstitution) {
+        out[duplicateIdx].primaryInstitution = summary.primaryInstitution;
+        out[duplicateIdx].institutions = summary.institutions;
+        if (!out[duplicateIdx].affiliation && summary.affiliation) {
+          out[duplicateIdx].affiliation = summary.affiliation;
+        }
+      }
+      continue;
+    }
+
+    const newIndex = out.length;
+    out.push(summary);
+    for (const shard of shards) {
+      seenShardToIndex.set(`${shard}::${summary.year}`, newIndex);
+    }
+    const existingList = seenNameToIndices.get(nameKey);
+    if (existingList) {
+      existingList.push(newIndex);
+    } else {
+      seenNameToIndices.set(nameKey, [newIndex]);
+    }
+  }
+
+  return effectiveLimit < out.length ? out.slice(0, effectiveLimit) : out;
 }
 
 // ============================================================================

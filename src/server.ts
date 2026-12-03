@@ -396,12 +396,24 @@ export async function handleApiRequest(
         body: { code: 'UNAUTHORIZED', error: 'Admin sign-in required for debug newsstand.' },
       };
     }
+    const stories = listShowcaseStories();
+    const instSet = new Set<string>();
+    let totalPrints = 0;
+    for (const s of stories) {
+      totalPrints += s.printCount || 1;
+      for (const inst of s.institutions) instSet.add(inst.toLowerCase());
+    }
     return {
       status: 200,
       headers: { ...jsonHeaders, 'Cache-Control': 'no-store' },
       body: {
-        showcaseStories: [ALL_PAGES_SHOWCASE_SUMMARY, ...listShowcaseStories(30)],
+        showcaseStories: [ALL_PAGES_SHOWCASE_SUMMARY, ...stories],
         demoProfiles: DEMO_PROFILE_SUMMARIES,
+        stats: {
+          totalStories: stories.length,
+          totalInstitutions: instSet.size,
+          totalPrints,
+        },
       },
     };
   }

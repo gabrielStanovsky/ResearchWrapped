@@ -151,6 +151,8 @@ const els = {
   progressScreen: document.getElementById('progress-screen'),
   storyScreen: document.getElementById('story-screen'),
   debugModeBanner: document.getElementById('debug-mode-banner'),
+  debugNewsstandTally: document.getElementById('debug-newsstand-tally'),
+  debugOpenQaBtn: document.getElementById('debug-open-qa-btn'),
 
   scholarForm: document.getElementById('scholar-form'),
   composerInputWrap: document.getElementById('composer-input-wrap'),
@@ -166,6 +168,15 @@ const els = {
   quickDemoBtn: document.getElementById('quick-demo-btn'),
   showcaseSection: document.getElementById('showcase-section'),
   showcaseStoriesGrid: document.getElementById('showcase-stories-grid'),
+  newsstandKpiStrip: document.getElementById('newsstand-kpi-strip'),
+  newsstandFilterInput: document.getElementById('newsstand-filter-input'),
+  newsstandFilterClear: document.getElementById('newsstand-filter-clear'),
+  newsstandGroupSeg: document.getElementById('newsstand-group-seg'),
+  newsstandViewSeg: document.getElementById('newsstand-view-seg'),
+  newsstandSortSelect: document.getElementById('newsstand-sort-select'),
+  newsstandRandomBtn: document.getElementById('newsstand-random-btn'),
+  newsstandDirectoryBar: document.getElementById('newsstand-directory-bar'),
+  newsstandSpineTray: document.getElementById('newsstand-spine-tray'),
   sampleEditionsSection: document.getElementById('sample-editions-section'),
   demoProfilesGrid: document.getElementById('demo-profiles-grid'),
   restoredBanner: document.getElementById('restored-story-banner'),
@@ -10475,6 +10486,16 @@ function exitStoryToLanding() {
   window.history.replaceState(null, '', dest);
   document.title = 'Research Wrapped — 2026';
   showScreen('landing');
+  if (state.isDebugMode) {
+    fetch('/api/debug/newsstand')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((dbgData) => {
+        if (dbgData && Array.isArray(dbgData.showcaseStories)) {
+          renderNewsstandShowcase(dbgData.showcaseStories, dbgData.stats || null);
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 function syncYearBadge() {
@@ -10566,7 +10587,1180 @@ function setSubmitButtonBusy(busy, label = 'Print My Issue →') {
   els.submitProfileBtn.textContent = busy ? label : 'Print My Issue →';
 }
 
-function renderNewsstandShowcase(showcaseStories) {
+const NEWSSTAND_HOUSE_PALETTES = [
+  { accent: '#b8321c', tint: '#fdf1ee' },
+  { accent: '#0d4a38', tint: '#edf5f2' },
+  { accent: '#112d4e', tint: '#eef2f7' },
+  { accent: '#63172b', tint: '#f8eff2' },
+  { accent: '#8c6018', tint: '#faf5e8' },
+  { accent: '#274654', tint: '#eef3f5' },
+  { accent: '#4f274a', tint: '#f5eff4' },
+  { accent: '#984621', tint: '#faf1ec' },
+];
+
+const NEWSSTAND_COVER_THEMES = ['cream', 'emerald', 'prussian', 'oxblood', 'linen', 'slate'];
+
+const KNOWN_INSTITUTION_MONOGRAMS = {
+  'hebrew university of jerusalem': 'HUJI',
+  'allen institute for ai': 'AI2',
+  'technion — israel institute of technology': 'TEC',
+  'bar-ilan university': 'BIU',
+  'tel aviv university': 'TAU',
+  'weizmann institute of science': 'WIS',
+  'ben-gurion university': 'BGU',
+  'university of haifa': 'UH',
+  'reichman university': 'RU',
+  'university of washington': 'UW',
+  'stanford university': 'SU',
+  mit: 'MIT',
+  'carnegie mellon university': 'CMU',
+  'uc berkeley': 'UCB',
+  ucla: 'UCLA',
+  'uc san diego': 'UCSD',
+  'uc san francisco': 'UCSF',
+  'ut austin': 'UTA',
+  'university of cambridge': 'CAM',
+  'university of oxford': 'OXF',
+  'harvard university': 'HU',
+  'princeton university': 'PU',
+  'cornell university': 'CU',
+  'columbia university': 'COL',
+  'new york university': 'NYU',
+  'university of pennsylvania': 'PENN',
+  'university of chicago': 'UCHI',
+  'northwestern university': 'NU',
+  'university of michigan': 'UM',
+  'university of toronto': 'UTOR',
+  'eth zurich': 'ETH',
+  epfl: 'EPFL',
+  'university of edinburgh': 'EDIN',
+  'university college london': 'UCL',
+  'imperial college london': 'ICL',
+  'technical university of munich': 'TUM',
+  'tsinghua university': 'THU',
+  'peking university': 'PKU',
+  'national university of singapore': 'NUS',
+  'university of tokyo': 'UTOK',
+  'google deepmind': 'GDM',
+  google: 'GOOG',
+  meta: 'META',
+  microsoft: 'MSFT',
+  nvidia: 'NVDA',
+  openai: 'OAI',
+  anthropic: 'ANT',
+  amazon: 'AMZN',
+  apple: 'AAPL',
+  'ibm research': 'IBM',
+  'hugging face': 'HF',
+};
+
+const newsstandState = {
+  allStories: [],
+  qaFixture: null,
+  stats: null,
+  groupBy: 'institution',
+  viewMode: 'covers',
+  sortBy: 'recent',
+  filterQuery: '',
+  focusedShelfKey: null,
+  expandedJointShelves: new Set(),
+  collapsedShelves: new Set(),
+  previewedSpineId: null,
+  lastShelfCols: 0,
+  controlsBound: false,
+  resizeBound: false,
+};
+
+function newsstandHash(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h >>> 0);
+}
+
+function normalizeNewsstandInstKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/^the\s+/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function getInstitutionMonogram(label) {
+  const lower = String(label || '').trim().toLowerCase();
+  if (KNOWN_INSTITUTION_MONOGRAMS[lower]) return KNOWN_INSTITUTION_MONOGRAMS[lower];
+  const stopWords = new Set(['of', 'the', 'for', 'in', 'at', 'and', 'de', 'la', 'di', 'von', 'und']);
+  const words = String(label || '')
+    .replace(/[—–-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !stopWords.has(w.toLowerCase()));
+  if (words.length === 0) return 'RW';
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words
+    .slice(0, 3)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+function getShelfHouseStyle(key, label, customMonogram = null) {
+  if (key === 'special::visiting') {
+    return { accent: '#8c6018', tint: '#faf5e8', monogram: '✦' };
+  }
+  if (key === 'special::independent') {
+    return { accent: '#43413d', tint: '#f1eee7', monogram: 'IND' };
+  }
+  const palette = NEWSSTAND_HOUSE_PALETTES[newsstandHash(label) % NEWSSTAND_HOUSE_PALETTES.length];
+  return {
+    accent: palette.accent,
+    tint: palette.tint,
+    monogram: customMonogram || getInstitutionMonogram(label),
+  };
+}
+
+function formatCompactNewsstandNumber(val) {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+  if (val >= 1000000) return `${(val / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (val >= 1000) return `${(val / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(Math.round(val));
+}
+
+function formatNewsstandDateShort(iso) {
+  if (!iso) return '';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return '';
+  const diffMs = Date.now() - ts;
+  const diffHours = diffMs / (1000 * 60 * 60);
+  if (diffHours < 1 && diffHours >= 0) return 'just now';
+  if (diffHours < 24 && diffHours >= 0) return `${Math.floor(diffHours)}h ago`;
+  if (diffHours < 48 && diffHours >= 0) return 'yesterday';
+  if (diffHours < 24 * 7 && diffHours >= 0) return `${Math.floor(diffHours / 24)}d ago`;
+  try {
+    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  } catch {
+    return String(iso).slice(0, 10);
+  }
+}
+
+function isNewsstandStoryFresh(iso) {
+  if (!iso) return false;
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return false;
+  const diffHours = (Date.now() - ts) / (1000 * 60 * 60);
+  return diffHours >= 0 && diffHours <= 48;
+}
+
+function getShelfColsForViewport() {
+  const w = window.innerWidth || 1200;
+  if (w >= 1040) return 5;
+  if (w >= 800) return 4;
+  if (w >= 540) return 3;
+  return 2;
+}
+
+function classifyDisciplineShelf(item) {
+  const text = `${item.primaryField || ''} ${(item.interests || []).join(' ')}`.toLowerCase();
+  if (
+    /\b(natural language|nlp|linguistics|computational linguistics|semantics|syntactic|speech|dialogue|translation)\b/.test(
+      text
+    )
+  ) {
+    return { key: 'field::nlp', title: 'Language & Linguistics', monogram: 'NLP' };
+  }
+  if (
+    /\b(neuroscience|biology|medicine|clinical|cancer|genomics|transcriptomics|genetics|biochemistry|health|medical)\b/.test(
+      text
+    )
+  ) {
+    return { key: 'field::life', title: 'Life Sciences & Medicine', monogram: 'BIO' };
+  }
+  if (
+    /\b(machine learning|artificial intelligence|deep learning|robotics|computer vision|reinforcement learning|information retrieval|privacy)\b/.test(
+      text
+    )
+  ) {
+    return { key: 'field::ai', title: 'AI & Machine Learning', monogram: 'AI' };
+  }
+  if (
+    /\b(mathematics|economics|game theory|blockchain|cryptocurrenc|cryptography|algorithm|logic|statistics|theory)\b/.test(
+      text
+    )
+  ) {
+    return { key: 'field::theory', title: 'Mathematics, Theory & Economics', monogram: 'MTH' };
+  }
+  if (/\b(physics|quantum|chemistry|astronomy|materials|environmental|energy)\b/.test(text)) {
+    return { key: 'field::physical', title: 'Physical Sciences & Quantum', monogram: 'PHY' };
+  }
+  if (/\b(cognition|consciousness|psychology|philosophy|education|sociology|social science|policy|law)\b/.test(text)) {
+    return { key: 'field::mind', title: 'Mind, Society & Humanities', monogram: 'HUM' };
+  }
+  return { key: 'field::general', title: 'Computer Science & Interdisciplinary', monogram: 'CS' };
+}
+
+function sortNewsstandItems(items, sortBy) {
+  const list = [...items];
+  if (sortBy === 'name') {
+    list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  } else if (sortBy === 'citations') {
+    list.sort(
+      (a, b) =>
+        (b.citationLinks ?? -1) - (a.citationLinks ?? -1) ||
+        (b.countriesCount ?? -1) - (a.countriesCount ?? -1) ||
+        String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
+  } else if (sortBy === 'countries') {
+    list.sort(
+      (a, b) =>
+        (b.countriesCount ?? -1) - (a.countriesCount ?? -1) ||
+        (b.citationLinks ?? -1) - (a.citationLinks ?? -1) ||
+        String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
+  } else if (sortBy === 'pages') {
+    list.sort(
+      (a, b) =>
+        (b.cardCount || 0) - (a.cardCount || 0) ||
+        String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    );
+  } else {
+    list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  }
+  return list;
+}
+
+function filterNewsstandStories(stories, rawQuery) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return stories;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return stories.filter((item) => {
+    const haystack = [
+      item.name,
+      item.affiliation,
+      ...(item.affiliations || []),
+      item.primaryInstitution,
+      ...(item.institutions || []),
+      item.primaryField,
+      ...(item.interests || []),
+      item.coverHeadline,
+      String(item.year || ''),
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return tokens.every((tok) => haystack.includes(tok));
+  });
+}
+
+function buildNewsstandShelves(filteredStories) {
+  const groupBy = newsstandState.groupBy;
+  const sortBy = newsstandState.sortBy;
+
+  if (groupBy === 'institution') {
+    const primaryMap = new Map();
+    const jointMap = new Map();
+    const unaffiliated = [];
+
+    for (const item of filteredStories) {
+      const primary = item.primaryInstitution || null;
+      const allInsts = Array.isArray(item.institutions) && item.institutions.length > 0
+        ? item.institutions
+        : primary
+          ? [primary]
+          : [];
+
+      if (!primary) {
+        unaffiliated.push(item);
+      } else {
+        const pKey = normalizeNewsstandInstKey(primary);
+        if (!primaryMap.has(pKey)) {
+          primaryMap.set(pKey, { label: primary, items: [] });
+        }
+        primaryMap.get(pKey).items.push(item);
+      }
+
+      const pKeyNorm = primary ? normalizeNewsstandInstKey(primary) : null;
+      for (const inst of allInsts) {
+        const k = normalizeNewsstandInstKey(inst);
+        if (!k || k === pKeyNorm) continue;
+        if (!jointMap.has(k)) {
+          jointMap.set(k, { label: inst, items: [] });
+        }
+        jointMap.get(k).items.push(item);
+      }
+    }
+
+    const fullPrimaryCounts = new Map();
+    for (const item of newsstandState.allStories) {
+      if (!item.primaryInstitution) continue;
+      const pk = normalizeNewsstandInstKey(item.primaryInstitution);
+      fullPrimaryCounts.set(pk, (fullPrimaryCounts.get(pk) || 0) + 1);
+    }
+
+    const dedicated = [];
+    const visiting = [];
+    const visitingInstNames = new Set();
+    const isFiltering = Boolean(String(newsstandState.filterQuery || '').trim());
+
+    for (const [k, entry] of primaryMap.entries()) {
+      const jointEntry = jointMap.get(k);
+      const jointItems = jointEntry ? sortNewsstandItems(jointEntry.items, sortBy) : [];
+      const isDedicatedHouse =
+        entry.items.length >= 2 ||
+        (fullPrimaryCounts.get(k) || 0) >= 2 ||
+        (isFiltering && primaryMap.size <= 4);
+      if (isDedicatedHouse) {
+        const sortedPrimary = sortNewsstandItems(entry.items, sortBy);
+        const latestAt = sortedPrimary.reduce(
+          (best, it) => (String(it.createdAt || '') > best ? String(it.createdAt || '') : best),
+          ''
+        );
+        dedicated.push({
+          key: `inst::${k}`,
+          title: entry.label,
+          kind: 'institution',
+          items: sortedPrimary,
+          jointItems,
+          latestAt,
+          showInstitutionOnCover: false,
+        });
+      } else {
+        visitingInstNames.add(entry.label);
+        visiting.push(...entry.items);
+      }
+    }
+
+    dedicated.sort(
+      (a, b) =>
+        b.items.length - a.items.length ||
+        b.jointItems.length - a.jointItems.length ||
+        b.latestAt.localeCompare(a.latestAt) ||
+        a.title.localeCompare(b.title)
+    );
+
+    const shelves = [...dedicated];
+    if (visiting.length > 0) {
+      shelves.push({
+        key: 'special::visiting',
+        title: 'Visiting Desks & Solo Houses',
+        subtitleNote: `${visitingInstNames.size} ${visitingInstNames.size === 1 ? 'institution' : 'institutions'}`,
+        kind: 'visiting',
+        items: sortNewsstandItems(visiting, sortBy),
+        jointItems: [],
+        showInstitutionOnCover: true,
+      });
+    }
+    if (unaffiliated.length > 0) {
+      shelves.push({
+        key: 'special::independent',
+        title: 'Independent & Unlisted',
+        subtitleNote: 'No profile affiliation listed',
+        kind: 'independent',
+        items: sortNewsstandItems(unaffiliated, sortBy),
+        jointItems: [],
+        showInstitutionOnCover: true,
+      });
+    }
+    return shelves;
+  }
+
+  if (groupBy === 'field') {
+    const map = new Map();
+    for (const item of filteredStories) {
+      const bucket = classifyDisciplineShelf(item);
+      if (!map.has(bucket.key)) {
+        map.set(bucket.key, {
+          key: bucket.key,
+          title: bucket.title,
+          monogram: bucket.monogram,
+          kind: 'field',
+          items: [],
+          jointItems: [],
+          showInstitutionOnCover: true,
+        });
+      }
+      map.get(bucket.key).items.push(item);
+    }
+    const shelves = [...map.values()].map((s) => ({
+      ...s,
+      items: sortNewsstandItems(s.items, sortBy),
+    }));
+    shelves.sort((a, b) => b.items.length - a.items.length || a.title.localeCompare(b.title));
+    return shelves;
+  }
+
+  if (groupBy === 'recent') {
+    const now = Date.now();
+    const buckets = [
+      { key: 'time::24h', title: 'Fresh Off the Press · Last 24 Hours', monogram: '24H', items: [] },
+      { key: 'time::7d', title: 'This Week · Last 7 Days', monogram: '7D', items: [] },
+      { key: 'time::30d', title: 'This Month · Last 30 Days', monogram: '30D', items: [] },
+      { key: 'time::older', title: 'Earlier Archive', monogram: 'ARC', items: [] },
+    ];
+    for (const item of filteredStories) {
+      const ts = Date.parse(item.createdAt || '');
+      const ageHours = Number.isFinite(ts) ? (now - ts) / (1000 * 60 * 60) : Infinity;
+      if (ageHours <= 24) buckets[0].items.push(item);
+      else if (ageHours <= 24 * 7) buckets[1].items.push(item);
+      else if (ageHours <= 24 * 30) buckets[2].items.push(item);
+      else buckets[3].items.push(item);
+    }
+    return buckets
+      .filter((b) => b.items.length > 0)
+      .map((b) => ({
+        ...b,
+        kind: 'recent',
+        items: sortNewsstandItems(b.items, sortBy),
+        jointItems: [],
+        showInstitutionOnCover: true,
+      }));
+  }
+
+  // 'reach' mode
+  const reachBuckets = [
+    { key: 'reach::global', title: 'Global Icons · 80+ Countries', monogram: '80+', items: [] },
+    { key: 'reach::intl', title: 'International Voices · 40–79 Countries', monogram: '40+', items: [] },
+    { key: 'reach::rising', title: 'Focused & Rising Desks · 1–39 Countries', monogram: '1–39', items: [] },
+    { key: 'reach::unmapped', title: 'Fresh Prints & Unmapped Reach', monogram: 'NEW', items: [] },
+  ];
+  for (const item of filteredStories) {
+    const c = item.countriesCount;
+    if (typeof c === 'number' && c >= 80) reachBuckets[0].items.push(item);
+    else if (typeof c === 'number' && c >= 40) reachBuckets[1].items.push(item);
+    else if (typeof c === 'number' && c >= 1) reachBuckets[2].items.push(item);
+    else reachBuckets[3].items.push(item);
+  }
+  return reachBuckets
+    .filter((b) => b.items.length > 0)
+    .map((b) => ({
+      ...b,
+      kind: 'reach',
+      items: sortNewsstandItems(b.items, sortBy),
+      jointItems: [],
+      showInstitutionOnCover: true,
+    }));
+}
+
+async function openNewsstandIssueById(storyId, triggerEl = null) {
+  if (!storyId) return;
+  if (triggerEl) triggerEl.classList.add('is-loading');
+  try {
+    const res = await fetch(`/api/stories/${encodeURIComponent(storyId)}`);
+    if (!res.ok) return;
+    const story = await res.json();
+    openStoryViewer(story);
+  } catch {
+    // ignore
+  } finally {
+    if (triggerEl) triggerEl.classList.remove('is-loading');
+  }
+}
+
+function pickDistinctCoverTheme(item, prevTheme = null) {
+  const seed = item.id || item.storyId || item.name || 'issue';
+  let idx = newsstandHash(seed) % NEWSSTAND_COVER_THEMES.length;
+  let theme = NEWSSTAND_COVER_THEMES[idx];
+  if (prevTheme && theme === prevTheme) {
+    idx = (idx + 1) % NEWSSTAND_COVER_THEMES.length;
+    theme = NEWSSTAND_COVER_THEMES[idx];
+  }
+  return theme;
+}
+
+function buildMiniCoverCard(
+  item,
+  { showInstitutionOnCover = true, isJoint = false, slotIndex = 0, theme = null } = {}
+) {
+  const issueId = item.id || item.storyId;
+  const issueName = item.name || item.researcherName || 'Researcher';
+  const resolvedTheme = theme || pickDistinctCoverTheme(item);
+  const tilts = [-0.55, 0.42, -0.25, 0.5, -0.35, 0.22];
+  const tiltDeg = tilts[(newsstandHash(issueName) + slotIndex) % tilts.length];
+  const pageCount = Number(item.cardCount || 8);
+  const pageStackPx = Math.max(2, Math.min(6, Math.round(pageCount / 3)));
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `mini-cover-card${isJoint ? ' is-joint-cover' : ''}`;
+  btn.setAttribute('data-cover-theme', resolvedTheme);
+  btn.setAttribute('data-story-id', issueId);
+  btn.style.setProperty('--cover-tilt', `${tiltDeg}deg`);
+  btn.style.setProperty('--page-stack', `${pageStackPx}px`);
+
+  const fresh = isNewsstandStoryFresh(item.createdAt);
+  const editionYearShort = item.year ? `'${String(item.year).slice(-2)}` : "'26";
+  const kickerText = item.primaryField || `${item.yearLabel || item.year || '2026'} EDITION`;
+
+  // Contextual subtitle: on a dedicated institution shelf, show joint affiliation or editorial cover tease
+  // instead of repeating the shelf's own institution or duplicating the numeric stats line.
+  let subLine = '';
+  if (isJoint && item.primaryInstitution) {
+    subLine = `Primary · ${item.primaryInstitution}`;
+  } else if (showInstitutionOnCover) {
+    if (Array.isArray(item.institutions) && item.institutions.length > 0) {
+      subLine = item.institutions.slice(0, 2).join(' · ');
+    } else {
+      subLine = item.affiliation || 'Independent Researcher';
+    }
+  } else if (Array.isArray(item.institutions) && item.institutions.length > 1) {
+    subLine = `Also · ${item.institutions.slice(1).join(' · ')}`;
+  } else if (item.coverHeadline && !/Research Unwrapped|Research Rewind/i.test(item.coverHeadline)) {
+    subLine = item.coverHeadline;
+  } else if (item.coverStat && item.coverStat.value && !/Research Unwrapped|Research Rewind/i.test(item.coverStat.label || '')) {
+    subLine = `${item.coverStat.value}${item.coverStat.label ? ` · ${item.coverStat.label}` : ''}`;
+  } else {
+    subLine = item.affiliation || 'Annual Research Profile';
+  }
+
+  const statBits = [];
+  if (typeof item.countriesCount === 'number' && item.countriesCount > 0) {
+    statBits.push(`${item.countriesCount} countries`);
+  }
+  const compactCites = formatCompactNewsstandNumber(item.citationLinks);
+  if (compactCites && item.citationLinks > 0) {
+    statBits.push(`${compactCites} cites`);
+  } else if (typeof item.newPublications === 'number' && item.newPublications > 0) {
+    statBits.push(`${item.newPublications} new`);
+  }
+  const teaseLine = statBits.join(' · ') || formatNewsstandDateShort(item.createdAt);
+
+  const statusDotClass = item.hasWarnings
+    ? 'is-warn'
+    : item.llmStatus === 'validated'
+      ? 'is-llm'
+      : 'is-deterministic';
+  const statusTooltip = [
+    item.llmStatus === 'validated' ? 'Live LLM copy' : 'Deterministic copy',
+    item.hasWarnings ? 'Partial coverage warning' : null,
+    item.printCount > 1 ? `Printed ${item.printCount}×` : null,
+    item.createdAt ? `Printed ${formatNewsstandDateShort(item.createdAt)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const isLongName = issueName.length > 18;
+  btn.title = `${issueName}${item.affiliation ? ` — ${item.affiliation}` : ''} (${statusTooltip})`;
+
+  btn.innerHTML = `
+    ${isJoint ? '<span class="mini-cover-joint-ribbon">JOINT</span>' : ''}
+    <div class="mini-cover-masthead">
+      <span>RESEARCH WRAPPED</span>
+      <span>${fresh ? '<span class="mini-cover-new-tag">NEW</span> ' : ''}${escapeHtml(editionYearShort)}</span>
+    </div>
+    <div class="mini-cover-body">
+      <div class="mini-cover-edition">${escapeHtml(kickerText)}</div>
+      <div class="mini-cover-name${isLongName ? ' is-long-name' : ''}">${escapeHtml(issueName)}</div>
+      <div class="mini-cover-affil">${escapeHtml(subLine)}</div>
+      ${teaseLine ? `<div class="mini-cover-tease">${escapeHtml(teaseLine)}</div>` : ''}
+    </div>
+    <div class="mini-cover-foot">
+      <span>${escapeHtml(pageCount)} PP</span>
+      <span class="mini-cover-foot-right">
+        <span class="mini-cover-status-dot ${statusDotClass}" title="${escapeHtml(statusTooltip)}"></span>
+        <span>OPEN →</span>
+      </span>
+    </div>
+  `;
+
+  btn.addEventListener('click', () => {
+    openNewsstandIssueById(issueId, btn);
+  });
+
+  const slot = document.createElement('div');
+  slot.className = 'shelf-cover-slot';
+  slot.appendChild(btn);
+  return slot;
+}
+
+function renderSpinePreviewTray(item, isJoint = false) {
+  if (!els.newsstandSpineTray) return;
+  if (newsstandState.viewMode !== 'spines') {
+    els.newsstandSpineTray.hidden = true;
+    return;
+  }
+  els.newsstandSpineTray.hidden = false;
+  if (!item) {
+    els.newsstandSpineTray.innerHTML =
+      '<div class="spine-tray-empty">Hover or focus any bound journal spine on the shelves below to inspect its cover details — click to open the issue.</div>';
+    return;
+  }
+
+  const instDisplay =
+    Array.isArray(item.institutions) && item.institutions.length > 0
+      ? item.institutions.join(' · ')
+      : item.affiliation || 'Independent Researcher';
+  const statParts = [`${item.cardCount || 8} pages`];
+  if (typeof item.countriesCount === 'number' && item.countriesCount > 0) {
+    statParts.push(`${item.countriesCount} countries`);
+  }
+  const compactCites = formatCompactNewsstandNumber(item.citationLinks);
+  if (compactCites && item.citationLinks > 0) {
+    statParts.push(`${compactCites} cites`);
+  }
+  const dateShort = formatNewsstandDateShort(item.createdAt);
+  if (dateShort) statParts.push(dateShort);
+
+  els.newsstandSpineTray.innerHTML = `
+    <div class="spine-tray-main">
+      <div class="spine-tray-kicker">
+        ${escapeHtml(item.primaryField || '2026 Edition')}${isJoint ? ' · JOINT APPOINTMENT' : ''}
+      </div>
+      <div class="spine-tray-title">
+        <span class="spine-tray-name">${escapeHtml(item.name || 'Researcher')}</span>
+        <span class="spine-tray-affil">${escapeHtml(instDisplay)}</span>
+      </div>
+      ${
+        item.coverHeadline
+          ? `<div class="spine-tray-headline">“${escapeHtml(item.coverHeadline)}”</div>`
+          : ''
+      }
+    </div>
+    <div class="spine-tray-right">
+      <div class="spine-tray-stats">${escapeHtml(statParts.join(' · '))}</div>
+      <button type="button" class="editorial-btn editorial-btn-vermilion" id="spine-tray-open-btn">
+        Open Issue →
+      </button>
+    </div>
+  `;
+
+  const openBtn = document.getElementById('spine-tray-open-btn');
+  if (openBtn) {
+    openBtn.addEventListener('click', () => {
+      openNewsstandIssueById(item.id, openBtn);
+    });
+  }
+}
+
+function buildSpineBookButton(item, { isJoint = false, theme = null } = {}) {
+  const issueId = item.id || item.storyId;
+  const issueName = item.name || item.researcherName || 'Researcher';
+  const resolvedTheme = theme || pickDistinctCoverTheme(item);
+  const pageCount = Number(item.cardCount || 8);
+  const spineWidth = Math.max(36, Math.min(50, 32 + Math.round(pageCount * 1.15)));
+  const spineHeight = 202 + (newsstandHash(issueName) % 26);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `spine-book-btn${isJoint ? ' is-joint-volume' : ''}${
+    newsstandState.previewedSpineId === issueId ? ' is-previewed' : ''
+  }`;
+  btn.setAttribute('data-cover-theme', resolvedTheme);
+  btn.setAttribute('data-story-id', issueId);
+  btn.style.setProperty('--spine-w', `${spineWidth}px`);
+  btn.style.setProperty('--spine-h', `${spineHeight}px`);
+  btn.title = `${issueName}${item.affiliation ? ` — ${item.affiliation}` : ''}`;
+
+  const yearShort = item.year ? `'${String(item.year).slice(-2)}` : "'26";
+  btn.innerHTML = `
+    <span class="spine-top-band">${escapeHtml(yearShort)}</span>
+    <span class="spine-title">${escapeHtml(issueName)}</span>
+    <span class="spine-foot-band">${escapeHtml(pageCount)}p</span>
+  `;
+
+  const previewThis = () => {
+    newsstandState.previewedSpineId = issueId;
+    document.querySelectorAll('.spine-book-btn.is-previewed').forEach((el) => {
+      if (el !== btn) el.classList.remove('is-previewed');
+    });
+    btn.classList.add('is-previewed');
+    renderSpinePreviewTray(item, isJoint);
+  };
+
+  btn.addEventListener('mouseenter', previewThis);
+  btn.addEventListener('focus', previewThis);
+  btn.addEventListener('click', () => {
+    openNewsstandIssueById(issueId, btn);
+  });
+
+  return btn;
+}
+
+function renderNewsstandKpisAndTally(allStories, filteredStories, shelves) {
+  const totalCount = allStories.length;
+  const shownCount = filteredStories.length;
+  const instSet = new Set();
+  let totalCitations = 0;
+  let peakCountries = 0;
+  let recentWeekCount = 0;
+  const now = Date.now();
+
+  for (const s of allStories) {
+    for (const inst of s.institutions || []) {
+      instSet.add(normalizeNewsstandInstKey(inst));
+    }
+    if (typeof s.citationLinks === 'number' && s.citationLinks > 0) {
+      totalCitations += s.citationLinks;
+    }
+    if (typeof s.countriesCount === 'number' && s.countriesCount > peakCountries) {
+      peakCountries = s.countriesCount;
+    }
+    const ts = Date.parse(s.createdAt || '');
+    if (Number.isFinite(ts) && now - ts <= 7 * 24 * 60 * 60 * 1000) {
+      recentWeekCount += 1;
+    }
+  }
+
+  if (els.debugNewsstandTally) {
+    const bits = [
+      `${totalCount} ${totalCount === 1 ? 'issue' : 'issues'}`,
+      `${instSet.size} ${instSet.size === 1 ? 'institution' : 'institutions'}`,
+    ];
+    if (newsstandState.stats?.totalPrints && newsstandState.stats.totalPrints > totalCount) {
+      bits.push(`${newsstandState.stats.totalPrints} total prints`);
+    }
+    els.debugNewsstandTally.textContent = bits.join(' · ');
+  }
+
+  if (!els.newsstandKpiStrip) return;
+  const chips = [
+    {
+      val: shownCount === totalCount ? String(totalCount) : `${shownCount}/${totalCount}`,
+      label: shownCount === totalCount ? 'Printed Issues' : 'Matching',
+    },
+    {
+      val: String(instSet.size),
+      label: 'Institutions',
+    },
+    {
+      val: String(shelves.length),
+      label: shelves.length === 1 ? 'Shelf' : 'Shelves',
+    },
+  ];
+  if (totalCitations > 0) {
+    chips.push({
+      val: formatCompactNewsstandNumber(totalCitations) || String(totalCitations),
+      label: '2026 Cites',
+    });
+  } else if (peakCountries > 0) {
+    chips.push({
+      val: String(peakCountries),
+      label: 'Peak Countries',
+    });
+  }
+  if (recentWeekCount > 0) {
+    chips.push({
+      val: String(recentWeekCount),
+      label: 'This Week',
+    });
+  }
+
+  els.newsstandKpiStrip.innerHTML = chips
+    .map(
+      (c) => `
+      <div class="newsstand-kpi-chip">
+        <span class="newsstand-kpi-val">${escapeHtml(c.val)}</span>
+        <span class="newsstand-kpi-label">${escapeHtml(c.label)}</span>
+      </div>
+    `
+    )
+    .join('');
+}
+
+function renderNewsstandDirectoryBar(shelves, totalFilteredCount) {
+  if (!els.newsstandDirectoryBar) return;
+  if (shelves.length <= 1) {
+    els.newsstandDirectoryBar.hidden = true;
+    els.newsstandDirectoryBar.innerHTML = '';
+    return;
+  }
+
+  els.newsstandDirectoryBar.hidden = false;
+  els.newsstandDirectoryBar.innerHTML = '';
+
+  const allPill = document.createElement('button');
+  allPill.type = 'button';
+  allPill.className = `directory-pill${!newsstandState.focusedShelfKey ? ' is-active' : ''}`;
+  allPill.innerHTML = `
+    <span>All Shelves</span>
+    <span class="directory-pill-count">${escapeHtml(totalFilteredCount)}</span>
+  `;
+  allPill.addEventListener('click', () => {
+    newsstandState.focusedShelfKey = null;
+    renderCurrentNewsstandView();
+  });
+  els.newsstandDirectoryBar.appendChild(allPill);
+
+  for (const shelf of shelves) {
+    const style = getShelfHouseStyle(shelf.key, shelf.title, shelf.monogram);
+    const isFocused = newsstandState.focusedShelfKey === shelf.key;
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = `directory-pill${isFocused ? ' is-active' : ''}`;
+    const countLabel =
+      shelf.jointItems && shelf.jointItems.length > 0
+        ? `${shelf.items.length}+${shelf.jointItems.length}`
+        : String(shelf.items.length);
+    const shortTitle = shelf.title
+      .replace(/\s+—\s+Israel Institute of Technology$/i, '')
+      .replace(/^Visiting Desks & Solo Houses$/i, 'Visiting Houses')
+      .replace(/^Independent & Unlisted$/i, 'Independent');
+
+    pill.innerHTML = `
+      <span class="directory-pill-dot" style="background: ${escapeHtml(style.accent)}"></span>
+      <span>${escapeHtml(shortTitle)}</span>
+      <span class="directory-pill-count">${escapeHtml(countLabel)}</span>
+    `;
+    pill.addEventListener('click', () => {
+      newsstandState.focusedShelfKey = isFocused ? null : shelf.key;
+      renderCurrentNewsstandView();
+    });
+    els.newsstandDirectoryBar.appendChild(pill);
+  }
+}
+
+function renderShelfBayElement(shelf, cols, { isFocusedView = false } = {}) {
+  const houseStyle = getShelfHouseStyle(shelf.key, shelf.title, shelf.monogram);
+  const jointItems = Array.isArray(shelf.jointItems) ? shelf.jointItems : [];
+  const showJoint =
+    jointItems.length > 0 &&
+    (isFocusedView || newsstandState.expandedJointShelves.has(shelf.key));
+  const isCollapsed = !isFocusedView && newsstandState.collapsedShelves.has(shelf.key);
+
+  const displayEntries = [
+    ...shelf.items.map((item) => ({ item, isJoint: false })),
+    ...(showJoint ? jointItems.map((item) => ({ item, isJoint: true })) : []),
+  ];
+
+  // Aggregate shelf metadata line
+  const maxCountries = displayEntries.reduce(
+    (m, e) => (typeof e.item.countriesCount === 'number' && e.item.countriesCount > m ? e.item.countriesCount : m),
+    0
+  );
+  const shelfCitations = displayEntries.reduce(
+    (sum, e) => sum + (typeof e.item.citationLinks === 'number' && e.item.citationLinks > 0 ? e.item.citationLinks : 0),
+    0
+  );
+  const latestIso = displayEntries.reduce(
+    (best, e) => (String(e.item.createdAt || '') > best ? String(e.item.createdAt || '') : best),
+    ''
+  );
+  const metaBits = [];
+  if (shelf.subtitleNote) metaBits.push(shelf.subtitleNote);
+  if (maxCountries > 0) metaBits.push(`up to ${maxCountries} countries`);
+  const compactShelfCites = formatCompactNewsstandNumber(shelfCitations);
+  if (compactShelfCites && shelfCitations > 0) metaBits.push(`${compactShelfCites} 2026 cites`);
+  const latestDate = formatNewsstandDateShort(latestIso);
+  if (latestDate) metaBits.push(`latest ${latestDate}`);
+
+  const bay = document.createElement('section');
+  bay.className = `newsstand-shelf-bay${isCollapsed ? ' is-collapsed' : ''}`;
+  bay.setAttribute('data-shelf-key', shelf.key);
+  bay.style.setProperty('--shelf-accent', houseStyle.accent);
+  bay.style.setProperty('--shelf-tint', houseStyle.tint);
+
+  const plaque = document.createElement('header');
+  plaque.className = 'shelf-plaque';
+  plaque.innerHTML = `
+    <div class="shelf-plaque-left">
+      <span class="shelf-monogram" aria-hidden="true">${escapeHtml(houseStyle.monogram)}</span>
+      <div class="shelf-plaque-text">
+        <div class="shelf-plaque-title-row">
+          <h3 class="shelf-plaque-title">${escapeHtml(shelf.title)}</h3>
+          <span class="shelf-plaque-count">
+            ${escapeHtml(displayEntries.length)} ${displayEntries.length === 1 ? 'issue' : 'issues'}
+          </span>
+        </div>
+        ${metaBits.length > 0 ? `<div class="shelf-plaque-meta">${escapeHtml(metaBits.join(' · '))}</div>` : ''}
+      </div>
+    </div>
+    <div class="shelf-plaque-actions"></div>
+  `;
+
+  const actionsEl = plaque.querySelector('.shelf-plaque-actions');
+  if (jointItems.length > 0 && !isFocusedView) {
+    const jointBtn = document.createElement('button');
+    jointBtn.type = 'button';
+    jointBtn.className = `shelf-joint-toggle${showJoint ? ' is-open' : ''}`;
+    jointBtn.textContent = showJoint
+      ? `Showing +${jointItems.length} joint`
+      : `+${jointItems.length} joint`;
+    jointBtn.title = showJoint
+      ? 'Hide joint-appointment researchers from this shelf'
+      : `Also show ${jointItems.length} researcher(s) with a joint appointment here`;
+    jointBtn.addEventListener('click', () => {
+      if (newsstandState.expandedJointShelves.has(shelf.key)) {
+        newsstandState.expandedJointShelves.delete(shelf.key);
+      } else {
+        newsstandState.expandedJointShelves.add(shelf.key);
+        newsstandState.collapsedShelves.delete(shelf.key);
+      }
+      renderCurrentNewsstandView();
+    });
+    actionsEl.appendChild(jointBtn);
+  }
+
+  if (isFocusedView) {
+    const backAllBtn = document.createElement('button');
+    backAllBtn.type = 'button';
+    backAllBtn.className = 'shelf-joint-toggle';
+    backAllBtn.textContent = '← All Shelves';
+    backAllBtn.addEventListener('click', () => {
+      newsstandState.focusedShelfKey = null;
+      renderCurrentNewsstandView();
+    });
+    actionsEl.appendChild(backAllBtn);
+  } else {
+    const collapseBtn = document.createElement('button');
+    collapseBtn.type = 'button';
+    collapseBtn.className = 'shelf-collapse-btn';
+    collapseBtn.setAttribute('aria-expanded', String(!isCollapsed));
+    collapseBtn.setAttribute('aria-label', `${isCollapsed ? 'Expand' : 'Collapse'} ${shelf.title} shelf`);
+    collapseBtn.title = isCollapsed ? 'Expand shelf' : 'Collapse shelf';
+    collapseBtn.textContent = isCollapsed ? '+' : '−';
+    collapseBtn.addEventListener('click', () => {
+      if (newsstandState.collapsedShelves.has(shelf.key)) {
+        newsstandState.collapsedShelves.delete(shelf.key);
+      } else {
+        newsstandState.collapsedShelves.add(shelf.key);
+      }
+      renderCurrentNewsstandView();
+    });
+    actionsEl.appendChild(collapseBtn);
+  }
+
+  bay.appendChild(plaque);
+
+  const tiersWrap = document.createElement('div');
+  tiersWrap.className = 'shelf-tiers-wrap';
+
+  if (newsstandState.viewMode === 'spines') {
+    const spinesPerPlank = 24;
+    for (let offset = 0; offset < displayEntries.length; offset += spinesPerPlank) {
+      const chunk = displayEntries.slice(offset, offset + spinesPerPlank);
+      const tierRow = document.createElement('div');
+      tierRow.className = 'shelf-tier-row';
+
+      const spinesRow = document.createElement('div');
+      spinesRow.className = 'shelf-spines-items';
+      let prevTheme = null;
+      for (const entry of chunk) {
+        const theme = pickDistinctCoverTheme(entry.item, prevTheme);
+        prevTheme = theme;
+        spinesRow.appendChild(buildSpineBookButton(entry.item, { isJoint: entry.isJoint, theme }));
+      }
+      const bookend = document.createElement('span');
+      bookend.className = 'shelf-bookend';
+      bookend.setAttribute('aria-hidden', 'true');
+      spinesRow.appendChild(bookend);
+
+      const plank = document.createElement('div');
+      plank.className = 'shelf-plank';
+      plank.setAttribute('aria-hidden', 'true');
+
+      tierRow.appendChild(spinesRow);
+      tierRow.appendChild(plank);
+      tiersWrap.appendChild(tierRow);
+    }
+  } else {
+    for (let offset = 0; offset < displayEntries.length; offset += cols) {
+      const chunk = displayEntries.slice(offset, offset + cols);
+      const tierRow = document.createElement('div');
+      tierRow.className = 'shelf-tier-row';
+
+      const itemsRow = document.createElement('div');
+      itemsRow.className = 'shelf-tier-items';
+      itemsRow.style.setProperty('--shelf-cols', String(cols));
+      let prevTheme = null;
+      chunk.forEach((entry, idx) => {
+        const theme = pickDistinctCoverTheme(entry.item, prevTheme);
+        prevTheme = theme;
+        itemsRow.appendChild(
+          buildMiniCoverCard(entry.item, {
+            showInstitutionOnCover: shelf.showInstitutionOnCover,
+            isJoint: entry.isJoint,
+            slotIndex: offset + idx,
+            theme,
+          })
+        );
+      });
+
+      const plank = document.createElement('div');
+      plank.className = 'shelf-plank';
+      plank.setAttribute('aria-hidden', 'true');
+
+      tierRow.appendChild(itemsRow);
+      tierRow.appendChild(plank);
+      tiersWrap.appendChild(tierRow);
+    }
+  }
+
+  bay.appendChild(tiersWrap);
+  return bay;
+}
+
+function bindNewsstandControlsOnce() {
+  if (newsstandState.controlsBound) return;
+  newsstandState.controlsBound = true;
+
+  if (els.newsstandFilterInput) {
+    els.newsstandFilterInput.addEventListener('input', () => {
+      newsstandState.filterQuery = els.newsstandFilterInput.value || '';
+      if (els.newsstandFilterClear) {
+        els.newsstandFilterClear.hidden = !newsstandState.filterQuery.trim();
+      }
+      renderCurrentNewsstandView();
+    });
+  }
+
+  if (els.newsstandFilterClear) {
+    els.newsstandFilterClear.addEventListener('click', () => {
+      newsstandState.filterQuery = '';
+      if (els.newsstandFilterInput) {
+        els.newsstandFilterInput.value = '';
+        els.newsstandFilterInput.focus();
+      }
+      els.newsstandFilterClear.hidden = true;
+      renderCurrentNewsstandView();
+    });
+  }
+
+  if (els.newsstandGroupSeg) {
+    els.newsstandGroupSeg.querySelectorAll('.newsstand-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextGroup = btn.getAttribute('data-group');
+        if (!nextGroup || nextGroup === newsstandState.groupBy) return;
+        newsstandState.groupBy = nextGroup;
+        newsstandState.focusedShelfKey = null;
+        els.newsstandGroupSeg.querySelectorAll('.newsstand-seg-btn').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        renderCurrentNewsstandView();
+      });
+    });
+  }
+
+  if (els.newsstandViewSeg) {
+    els.newsstandViewSeg.querySelectorAll('.newsstand-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextView = btn.getAttribute('data-view');
+        if (!nextView || nextView === newsstandState.viewMode) return;
+        newsstandState.viewMode = nextView;
+        els.newsstandViewSeg.querySelectorAll('.newsstand-seg-btn').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        renderCurrentNewsstandView();
+      });
+    });
+  }
+
+  if (els.newsstandSortSelect) {
+    els.newsstandSortSelect.addEventListener('change', () => {
+      newsstandState.sortBy = els.newsstandSortSelect.value || 'recent';
+      renderCurrentNewsstandView();
+    });
+  }
+
+  if (els.newsstandRandomBtn) {
+    els.newsstandRandomBtn.addEventListener('click', () => {
+      const pool = filterNewsstandStories(newsstandState.allStories, newsstandState.filterQuery);
+      const source = pool.length > 0 ? pool : newsstandState.allStories;
+      if (source.length === 0) return;
+      const pick = source[Math.floor(Math.random() * source.length)];
+      openNewsstandIssueById(pick.id, els.newsstandRandomBtn);
+    });
+  }
+
+  if (!newsstandState.resizeBound) {
+    newsstandState.resizeBound = true;
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (!state.isDebugMode || newsstandState.allStories.length === 0) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const nextCols = getShelfColsForViewport();
+        if (nextCols !== newsstandState.lastShelfCols) {
+          renderCurrentNewsstandView();
+        }
+      }, 120);
+    });
+  }
+}
+
+function renderCurrentNewsstandView() {
+  if (!state.isDebugMode || !els.showcaseSection || !els.showcaseStoriesGrid) return;
+
+  const allStories = newsstandState.allStories;
+  if (allStories.length === 0) {
+    els.showcaseSection.hidden = true;
+    return;
+  }
+
+  els.showcaseSection.hidden = false;
+  const filtered = filterNewsstandStories(allStories, newsstandState.filterQuery);
+  const shelves = buildNewsstandShelves(filtered);
+
+  // If currently focused shelf vanished after filtering, reset focus cleanly
+  if (
+    newsstandState.focusedShelfKey &&
+    !shelves.some((s) => s.key === newsstandState.focusedShelfKey)
+  ) {
+    newsstandState.focusedShelfKey = null;
+  }
+
+  renderNewsstandKpisAndTally(allStories, filtered, shelves);
+  renderNewsstandDirectoryBar(shelves, filtered.length);
+
+  const visibleShelves = newsstandState.focusedShelfKey
+    ? shelves.filter((s) => s.key === newsstandState.focusedShelfKey)
+    : shelves;
+
+  const cols = getShelfColsForViewport();
+  newsstandState.lastShelfCols = cols;
+  els.showcaseStoriesGrid.innerHTML = '';
+
+  if (visibleShelves.length === 0) {
+    renderSpinePreviewTray(null);
+    const empty = document.createElement('div');
+    empty.className = 'newsstand-empty-state';
+    empty.innerHTML = `
+      <h3 class="newsstand-empty-title">No issues match “${escapeHtml(newsstandState.filterQuery.trim())}”</h3>
+      <p class="newsstand-empty-sub">Try searching by a researcher name, university, or research field.</p>
+      <button type="button" class="editorial-btn editorial-btn-outline" id="newsstand-empty-reset">
+        Clear Filter
+      </button>
+    `;
+    els.showcaseStoriesGrid.appendChild(empty);
+    const resetBtn = document.getElementById('newsstand-empty-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        newsstandState.filterQuery = '';
+        if (els.newsstandFilterInput) els.newsstandFilterInput.value = '';
+        if (els.newsstandFilterClear) els.newsstandFilterClear.hidden = true;
+        renderCurrentNewsstandView();
+      });
+    }
+    return;
+  }
+
+  const isFocusedView = Boolean(newsstandState.focusedShelfKey);
+  for (const shelf of visibleShelves) {
+    els.showcaseStoriesGrid.appendChild(renderShelfBayElement(shelf, cols, { isFocusedView }));
+  }
+
+  // Initialize spine preview tray in Spines mode
+  if (newsstandState.viewMode === 'spines') {
+    const firstItem = visibleShelves[0]?.items?.[0] || null;
+    const currentPreview =
+      filtered.find((s) => s.id === newsstandState.previewedSpineId) || firstItem;
+    if (currentPreview) {
+      newsstandState.previewedSpineId = currentPreview.id;
+      const spineEl = els.showcaseStoriesGrid.querySelector(
+        `.spine-book-btn[data-story-id="${CSS.escape(currentPreview.id)}"]`
+      );
+      if (spineEl) spineEl.classList.add('is-previewed');
+    }
+    renderSpinePreviewTray(currentPreview, false);
+  } else {
+    renderSpinePreviewTray(null);
+  }
+}
+
+function renderNewsstandShowcase(showcaseStories, stats = null) {
   if (!state.isDebugMode) {
     if (els.showcaseSection) els.showcaseSection.hidden = true;
     return;
@@ -10574,48 +11768,28 @@ function renderNewsstandShowcase(showcaseStories) {
   const soloIssues = Array.isArray(showcaseStories)
     ? showcaseStories.filter((item) => !item.isBlend)
     : [];
-  if (soloIssues.length === 0) {
-    els.showcaseSection.hidden = true;
-    return;
-  }
-  const coverThemes = ['cream', 'emerald', 'prussian', 'oxblood'];
-  els.showcaseSection.hidden = false;
-  els.showcaseStoriesGrid.innerHTML = '';
+  const qaFixture = soloIssues.find(
+    (item) => item.isDebugFixture || item.id === 'story_debug_all_pages_2026'
+  ) || null;
+  const realStories = soloIssues.filter(
+    (item) => !item.isDebugFixture && item.id !== 'story_debug_all_pages_2026'
+  );
 
-  soloIssues.forEach((item, idx) => {
-    const issueId = item.id || item.storyId;
-    const issueName = item.name || item.researcherName || 'Researcher';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'mini-cover-card';
-    btn.setAttribute('data-cover-theme', coverThemes[idx % coverThemes.length]);
-    btn.innerHTML = `
-      <div class="mini-cover-masthead">
-        <span>RESEARCH WRAPPED</span>
-        <span>VOL. V</span>
-      </div>
-      <div class="mini-cover-body">
-        <div class="mini-cover-edition">${escapeHtml(item.yearLabel || item.year || '2026')} EDITION</div>
-        <div class="mini-cover-name">${escapeHtml(issueName)}</div>
-        <div class="mini-cover-affil">${escapeHtml(item.affiliation || 'Annual Research Profile')}</div>
-      </div>
-      <div class="mini-cover-foot">
-        <span>${escapeHtml(item.cardCount || 8)} PAGES</span>
-        <span>OPEN ISSUE →</span>
-      </div>
-    `;
-    btn.addEventListener('click', async () => {
-      try {
-        const res = await fetch(`/api/stories/${encodeURIComponent(issueId)}`);
-        if (!res.ok) return;
-        const story = await res.json();
-        openStoryViewer(story);
-      } catch {
-        // ignore
-      }
-    });
-    els.showcaseStoriesGrid.appendChild(btn);
-  });
+  newsstandState.qaFixture = qaFixture;
+  newsstandState.allStories = realStories;
+  newsstandState.stats = stats;
+
+  if (els.debugOpenQaBtn) {
+    if (qaFixture) {
+      els.debugOpenQaBtn.hidden = false;
+      els.debugOpenQaBtn.onclick = () => openNewsstandIssueById(qaFixture.id, els.debugOpenQaBtn);
+    } else {
+      els.debugOpenQaBtn.hidden = true;
+    }
+  }
+
+  bindNewsstandControlsOnce();
+  renderCurrentNewsstandView();
 }
 
 function renderDemoProfiles(demoProfiles) {
@@ -10625,6 +11799,24 @@ function renderDemoProfiles(demoProfiles) {
   }
   if (els.sampleEditionsSection) els.sampleEditionsSection.hidden = false;
   els.demoProfilesGrid.innerHTML = '';
+
+  if (newsstandState.qaFixture) {
+    const qa = newsstandState.qaFixture;
+    const qaBtn = document.createElement('button');
+    qaBtn.type = 'button';
+    qaBtn.className = 'sample-edition-card is-qa-gallery';
+    qaBtn.setAttribute('data-story-id', qa.id);
+    qaBtn.innerHTML = `
+      <span class="sample-edition-kicker">${escapeHtml(qa.personaBadge || 'ALL 13 SPREADS · QA')}</span>
+      <span class="sample-edition-name">${escapeHtml(qa.name)}</span>
+      <span class="sample-edition-desc">${escapeHtml(qa.affiliation || 'Complete 13-Page Gallery (All Ship-Ready Spreads)')}</span>
+    `;
+    qaBtn.addEventListener('click', () => {
+      openNewsstandIssueById(qa.id, qaBtn);
+    });
+    els.demoProfilesGrid.appendChild(qaBtn);
+  }
+
   (demoProfiles || []).forEach((demo) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -11402,7 +12594,10 @@ async function initApp() {
         const dbgRes = await fetch('/api/debug/newsstand');
         if (dbgRes.ok) {
           const dbgData = await dbgRes.json();
-          renderNewsstandShowcase(dbgData.showcaseStories || cfg.showcaseStories || []);
+          renderNewsstandShowcase(
+            dbgData.showcaseStories || cfg.showcaseStories || [],
+            dbgData.stats || null
+          );
           renderDemoProfiles(dbgData.demoProfiles || cfg.demoProfiles || []);
         } else {
           renderNewsstandShowcase(cfg.showcaseStories || []);

@@ -44,8 +44,22 @@
       <section id="landing-screen" class="newsstand-screen" aria-labelledby="newsstand-title">
         <div class="newsstand-shell">
           <div id="debug-mode-banner" class="debug-mode-banner" hidden>
-            <span class="mono-tag">DEBUG NEWSSTAND · /debug</span>
-            <a href="/" class="debug-mode-link">← Landing</a>
+            <div class="debug-mode-banner-left">
+              <span class="mono-tag">DEBUG NEWSSTAND · /debug</span>
+              <span id="debug-newsstand-tally" class="debug-mode-tally"></span>
+            </div>
+            <div class="debug-mode-banner-actions">
+              <button
+                type="button"
+                id="debug-open-qa-btn"
+                class="debug-mode-link debug-mode-action-btn"
+                hidden
+              >
+                All-Pages QA ↗
+              </button>
+              <a href="/admin" class="debug-mode-link">Admin ↗</a>
+              <a href="/" class="debug-mode-link">← Landing</a>
+            </div>
           </div>
 
           <div class="newsstand-hero">
@@ -102,22 +116,148 @@
             </form>
           </div>
 
-          <!-- Debug-Only Newsstand Rack: Cached Real Issues as Miniature Magazine Covers (/debug) -->
+          <!-- Debug-Only Newsstand Rack: All Cached Issues on Tiered Institution Shelves (/debug) -->
           <section id="showcase-section" class="newsstand-rack-section" hidden>
-            <div class="rack-header">
+            <div class="rack-header newsstand-rack-head">
               <div>
-                <div class="rack-kicker">ON THE NEWSSTAND</div>
-                <h2 class="rack-title">Fresh Off the Press</h2>
+                <div class="rack-kicker">THE READING ROOM · ALL PRINTED EDITIONS</div>
+                <h2 class="rack-title">On the Newsstand</h2>
+              </div>
+              <div id="newsstand-kpi-strip" class="newsstand-kpi-strip" aria-live="polite"></div>
+            </div>
+
+            <!-- Curator's Control Bar -->
+            <div class="newsstand-controls" role="region" aria-label="Newsstand controls">
+              <div class="newsstand-search-wrap">
+                <span class="newsstand-search-icon" aria-hidden="true">⌕</span>
+                <input
+                  id="newsstand-filter-input"
+                  type="search"
+                  class="newsstand-search-input"
+                  placeholder="Filter by researcher, institution, or field…"
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  id="newsstand-filter-clear"
+                  class="newsstand-search-clear"
+                  aria-label="Clear filter"
+                  hidden
+                >
+                  ×
+                </button>
+              </div>
+
+              <div class="newsstand-control-cluster">
+                <div
+                  class="newsstand-seg"
+                  id="newsstand-group-seg"
+                  role="tablist"
+                  aria-label="Arrange shelves by"
+                >
+                  <button
+                    type="button"
+                    class="newsstand-seg-btn is-active"
+                    data-group="institution"
+                    role="tab"
+                    aria-selected="true"
+                  >
+                    Institutions
+                  </button>
+                  <button
+                    type="button"
+                    class="newsstand-seg-btn"
+                    data-group="field"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    Disciplines
+                  </button>
+                  <button
+                    type="button"
+                    class="newsstand-seg-btn"
+                    data-group="recent"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    Chronology
+                  </button>
+                  <button
+                    type="button"
+                    class="newsstand-seg-btn"
+                    data-group="reach"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    Global Reach
+                  </button>
+                </div>
+
+                <div
+                  class="newsstand-seg"
+                  id="newsstand-view-seg"
+                  role="tablist"
+                  aria-label="Shelf display style"
+                >
+                  <button
+                    type="button"
+                    class="newsstand-seg-btn is-active"
+                    data-view="covers"
+                    role="tab"
+                    aria-selected="true"
+                    title="Face-out magazine covers on tiered shelves"
+                  >
+                    Covers
+                  </button>
+                  <button
+                    type="button"
+                    class="newsstand-seg-btn"
+                    data-view="spines"
+                    role="tab"
+                    aria-selected="false"
+                    title="Bound journal spines lined up on library bookshelves"
+                  >
+                    Spines
+                  </button>
+                </div>
+
+                <label class="newsstand-sort-wrap">
+                  <span class="sr-only">Sort issues within each shelf</span>
+                  <select id="newsstand-sort-select" class="newsstand-sort-select">
+                    <option value="recent">Sort: Freshness</option>
+                    <option value="citations">Sort: Citations</option>
+                    <option value="countries">Sort: Countries</option>
+                    <option value="name">Sort: Name (A–Z)</option>
+                    <option value="pages">Sort: Pages</option>
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  id="newsstand-random-btn"
+                  class="newsstand-surprise-btn"
+                  title="Open a random issue from the newsstand"
+                >
+                  ✦ Surprise Me
+                </button>
               </div>
             </div>
-            <div id="showcase-stories-grid" class="magazine-rack-grid"></div>
+
+            <!-- Institution / Shelf Quick-Focus Directory Bar -->
+            <div id="newsstand-directory-bar" class="newsstand-directory-bar" hidden></div>
+
+            <!-- Live Spine Preview Tray (shown when browsing Library Spines mode) -->
+            <div id="newsstand-spine-tray" class="newsstand-spine-tray" hidden></div>
+
+            <!-- Tiered Physical Shelves Container -->
+            <div id="showcase-stories-grid" class="newsstand-shelves-stack"></div>
           </section>
 
-          <!-- Debug-Only Sample Demo Editions (/debug) -->
-          <section id="sample-editions-section" class="sample-editions-section" aria-label="Sample editions" hidden>
+          <!-- Debug-Only QA Gallery & Sample Demo Editions (/debug) -->
+          <section id="sample-editions-section" class="sample-editions-section" aria-label="QA gallery and sample editions" hidden>
             <div class="rack-header">
               <div>
-                <div class="rack-kicker">SAMPLE EDITIONS</div>
+                <div class="rack-kicker">QA BENCH &amp; SAMPLE EDITIONS</div>
                 <h2 class="rack-title">Instant Archive Previews</h2>
               </div>
               <button type="button" id="quick-demo-btn" class="editorial-btn editorial-btn-outline">
